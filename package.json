@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --port 3333 --open",
-    "build": "vite build && cp .htaccess dist/.htaccess",
+    "build": "vite build && vite build --ssr src/entry-server.ts --outDir dist-ssr && tsx scripts/ssg.ts && cp .htaccess dist/.htaccess",
     "preview": "npm run build && wrangler dev --port 8787",
     "deploy": "npm run build && wrangler deploy",
     "typecheck": "tsc -p worker && vue-tsc --noEmit",
