@@ -3,23 +3,18 @@
     <div class="container-fluid p-3 p-md-5">
       <ul class="d-md-flex align-items-center text-center flex-wrap pb-4 m-0">
         <li class="d-inline-block">
-          <router-link to="/about">
+          <router-link :to="$lp('/about')">
             {{ t('aboutMeteostat') }}
           </router-link>
         </li>
         <li class="d-inline-block ms-3">
-          <a href="https://dev.meteostat.net">
-            {{ t('developers') }}
-          </a>
-        </li>
-        <li class="d-inline-block ms-3">
-          <router-link to="/blog">
-            {{ t('blog') }}
+          <router-link to="/docs">
+            {{ t('documentation') }}
           </router-link>
         </li>
         <li class="d-block mt-3 my-md-0 ms-md-4">
           <router-link
-            to="/support"
+            :to="$lp('/support')"
             tag="button"
             class="btn btn-light bg-transparent btn-sm border w-100"
             data-toggle="modal"
@@ -88,9 +83,9 @@
           <a href="https://weather.gc.ca/" target="_blank" rel="noreferrer nofollow">Environment Canada</a>
         </template>
         <template #sources>
-          <a href="https://dev.meteostat.net/providers">
+          <router-link to="/docs/providers">
             {{ t('sources') }}
-          </a>
+          </router-link>
         </template>
       </i18n-t>
     </div>
@@ -118,13 +113,15 @@ export default defineComponent({
     const lang = languages.filter((l) => l.locale === locale.value)[0];
 
     // Translateable routes
-    const translateableRoutes = ['Home', 'Station', 'Place', 'Blog', 'Patrons', 'Donate', 'About', 'Support'];
+    const translateableRoutes = ['Home', 'Station', 'Place', 'Patrons', 'Donate', 'About', 'Support'];
 
     // Current router path
     let path: Ref<string | null> = ref(null);
 
     const updatePath = (to: RouteLocationNormalizedLoaded) => {
-      path.value = translateableRoutes.includes(String(to.name)) ? String(to.path) : null;
+      path.value = translateableRoutes.includes(String(to.name))
+        ? String(to.path).replace(/^\/[a-z]{2}(?=\/|$)/, '') || '/'
+        : null;
     };
 
     router.beforeEach(updatePath);

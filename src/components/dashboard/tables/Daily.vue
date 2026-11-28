@@ -104,12 +104,7 @@
         </table>
       </div>
       <div class="d-flex align-items-center mt-2">
-        <a
-          class="btn btn-light"
-          role="button"
-          target="_blank"
-          href="https://dev.meteostat.net/formats.html#meteorological-parameters"
-        >
+        <a class="btn btn-light" role="button" target="_blank" href="/docs/formats#meteorological-parameters">
           <icon :icon="['fas', 'question-circle']" />
           <span class="d-none d-md-inline-block ms-2">{{ t('documentation') }}</span>
         </a>

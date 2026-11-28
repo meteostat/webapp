@@ -55,10 +55,10 @@
         <div class="h-100 p-5 text-white bg-primary rounded-3">
           <h2>{{ t('$features[4].title') }}</h2>
           <p>{{ t('$features[4].text') }}</p>
-          <a class="btn btn-outline-light btn-lg px-4 me-md-2" href="https://dev.meteostat.net/" target="_blank">
+          <router-link class="btn btn-outline-light btn-lg px-4 me-md-2" to="/docs">
             <icon :icon="['fas', 'code']" class="me-1" />
             {{ t('documentation') }}
-          </a>
+          </router-link>
         </div>
       </div>
     </div>
@@ -72,11 +72,11 @@
           {{ t('$features[5].text') }}
         </p>
         <div class="d-grid gap-2 d-md-flex justify-content-md-start">
-          <router-link to="/donate" class="btn btn-outline-light btn-lg px-4">
+          <router-link :to="$lp('/donate')" class="btn btn-outline-light btn-lg px-4">
             <icon :icon="['fas', 'heart']" class="me-1" />
             {{ t('donation') }}
           </router-link>
-          <router-link tag="button" class="btn btn-outline-light border-0 btn-lg px-4 me-md-2" to="/patrons">
+          <router-link tag="button" class="btn btn-outline-light border-0 btn-lg px-4 me-md-2" :to="$lp('/patrons')">
             <icon :icon="['fas', 'user-friends']" class="me-1" />
             {{ t('patrons') }}
           </router-link>
@@ -119,8 +119,8 @@ export default defineComponent({
 @import 'bootstrap/scss/mixins';
 
 .bg-forest {
-  background: linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)),
-    url(/assets/images/hero-forest.jpg);
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.3), rgba(0, 0, 0, 0.3)), url(/assets/images/hero-forest.jpg);
   background-size: cover;
 }
 

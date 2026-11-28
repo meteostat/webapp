@@ -1,3 +1,8 @@
+interface Window {
+  /** Matomo command queue (index.html) */
+  _paq?: unknown[][];
+}
+
 interface ImportMetaEnv {
   readonly VITE_CARTO_API_KEY?: string;
 }

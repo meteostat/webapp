@@ -3,7 +3,7 @@
     <!-- Navbar -->
     <nav class="navbar navbar-expand-lg navbar-light bg-white">
       <div class="container-fluid">
-        <router-link class="navbar-brand d-flex align-items-center p-0" :to="{ name: 'Home' }">
+        <router-link class="navbar-brand d-flex align-items-center p-0" :to="$lp('/')">
           <img
             src="/assets/images/logo.svg"
             class="logo d-inline-block align-text-top"
@@ -39,7 +39,7 @@
               v-for="place in results.places"
               :key="place.id"
               class="search-result list-group-item list-group-item-action"
-              :to="`/place/${place.country.toLowerCase()}/${place.id}`"
+              :to="$lp(`/place/${place.country.toLowerCase()}/${place.id}`)"
             >
               <img
                 :src="flagUrl(place.country)"
@@ -59,7 +59,7 @@
               v-for="station in results.stations"
               :key="station.id"
               class="search-result list-group-item list-group-item-action"
-              :to="`/station/${station.id}`"
+              :to="$lp(`/station/${station.id}`)"
             >
               <img
                 :src="flagUrl(station.country)"
@@ -90,14 +90,15 @@
         </button>
         <div id="navbarNav" ref="navbar-collapse" class="collapse navbar-collapse ms-3 mt-2 mt-lg-0">
           <ul class="navbar-nav">
-            <router-link class="nav-item" to="/">
+            <!-- The home route is the empty child of /:locale, so it would count as active on every app page -->
+            <router-link class="nav-item" :to="$lp('/')" active-class="" exact-active-class="router-link-active">
               <span class="nav-link">{{ t('home') }}</span>
             </router-link>
-            <router-link class="nav-item" to="/patrons">
+            <router-link class="nav-item" :to="$lp('/patrons')">
               <span class="nav-link">{{ t('patrons') }}</span>
             </router-link>
-            <router-link class="nav-item" to="/blog">
-              <span class="nav-link">{{ t('blog') }}</span>
+            <router-link class="nav-item" to="/docs">
+              <span class="nav-link">{{ t('documentation') }}</span>
             </router-link>
           </ul>
           <div class="d-flex ms-auto mt-2 mt-lg-0">
@@ -107,12 +108,13 @@
                 'btn-danger': $route.name === 'Donate'
               }"
               class="btn me-2"
-              to="/donate"
+              :to="$lp('/donate')"
             >
               <icon :icon="['fas', 'heart']" class="me-1" :class="{ 'text-danger': $route.name !== 'Donate' }" />
               {{ t('donation') }}
             </router-link>
             <a
+              v-if="!englishOnly"
               class="btn btn-light"
               data-bs-toggle="offcanvas"
               data-bs-target="#settingsSidebar"
@@ -135,9 +137,11 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, defineAsyncComponent } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { defineComponent, defineAsyncComponent, computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { isEnglishOnlyPath } from '~/i18n/path';
 import { flagUrl } from '~/utils/flags';
+import { useI18n } from 'vue-i18n';
 import DebounceMixin from './Debounce.mixin';
 
 /**
@@ -156,8 +160,10 @@ export default defineComponent({
 
   setup(): Record<string, any> {
     const { t } = useI18n();
+    const route = useRoute();
+    const englishOnly = computed(() => isEnglishOnlyPath(route.path));
 
-    return { t, flagUrl };
+    return { t, englishOnly, flagUrl };
   },
 
   data(): Record<string, any> {

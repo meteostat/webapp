@@ -1,91 +1,15 @@
-import { createApp } from 'vue';
-import { createRouter, createWebHistory } from 'vue-router';
+/**
+ * Browser entry. Docs pages are pre-rendered at build time (SSG, scripts/ssg.ts) and
+ * hydrated here; all other pages are rendered client-side.
+ */
+import { createWebHistory } from 'vue-router';
 import { createHead } from '@unhead/vue/client';
-import routes from './router';
-import { installI18n, extractLocaleFromPath, SUPPORTED_LOCALES } from './i18n';
-import { createPinia } from 'pinia';
-import App from './App.vue';
+import { createMeteostatApp } from './app';
+import { extractLocaleFromPath, SUPPORTED_LOCALES } from './i18n';
+import { activatePreferredLocale, initLocales, isEnglishOnlyPath, loadedLocale } from './i18n/path';
+import { preloadContent } from './docs/pages';
 import 'v-calendar/style.css';
 import './style/default.scss';
-import { library } from '@fortawesome/fontawesome-svg-core';
-import {
-  faSearch,
-  faEllipsisV,
-  faCog,
-  faCalendarAlt,
-  faArrowUp,
-  faArrowDown,
-  faArrowRight,
-  faExclamationCircle,
-  faPlay,
-  faBackward,
-  faForward,
-  faExpand,
-  faPause,
-  faHeart,
-  faUserFriends,
-  faHandHoldingUsd,
-  faCode,
-  faCommentAlt,
-  faMapMarkerAlt,
-  faTrash,
-  faDownload,
-  faCircle,
-  faQuestionCircle,
-  faTable,
-  faCopy,
-  faCheck,
-  faPlus
-} from '@fortawesome/free-solid-svg-icons';
-import {
-  faPatreon,
-  faPaypal,
-  faGithub,
-  faLinkedin,
-  faLinkedinIn,
-  faTwitter,
-  faFacebookF,
-  faMedium
-} from '@fortawesome/free-brands-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
-
-library.add(
-  faSearch,
-  faEllipsisV,
-  faCog,
-  faCalendarAlt,
-  faArrowUp,
-  faArrowDown,
-  faExclamationCircle,
-  faPlay,
-  faBackward,
-  faForward,
-  faExpand,
-  faPause,
-  faHeart,
-  faUserFriends,
-  faHandHoldingUsd,
-  faCode,
-  faCommentAlt,
-  faMapMarkerAlt,
-  faTrash,
-  faDownload,
-  faCircle,
-  faQuestionCircle,
-  faTable,
-  faCopy,
-  faCheck,
-  faPlus,
-  faPatreon,
-  faPaypal,
-  faGithub,
-  faLinkedin,
-  faLinkedinIn,
-  faTwitter,
-  faFacebookF,
-  faMedium,
-  faArrowRight
-);
 
 const useBootstrap = async () => {
   const Collapse = await import('bootstrap/js/dist/collapse.js');
@@ -147,129 +71,90 @@ const useChart = async () => {
   return Chart;
 };
 
-declare module 'vue' {
-  export interface ComponentCustomProperties {
-    $loading(uid: string): any;
-    $loaded(uid?: string): any;
-    $bs: any;
-    $chart: any;
-    $api: string;
-    $locale: string;
-    $state: { loading: string[] };
-  }
-}
-
 async function bootstrap(): Promise<void> {
-  // Ensure every URL carries a locale prefix (e.g. /station/10637 -> /en/station/10637)
-  const locale = extractLocaleFromPath(window.location.pathname);
-  const [, firstSegment] = window.location.pathname.split('/');
-  if (!SUPPORTED_LOCALES.includes(firstSegment)) {
-    const path = window.location.pathname === '/' ? '' : window.location.pathname;
-    window.history.replaceState(null, '', `/${locale}${path}${window.location.search}${window.location.hash}`);
+  const { pathname, search, hash } = window.location;
+  const englishOnly = isEnglishOnlyPath(pathname);
+
+  // The docs are English-only; every other URL carries a locale prefix (/station/10637 -> /en/station/10637)
+  const locale = englishOnly ? 'en' : extractLocaleFromPath(pathname);
+  const [, firstSegment] = pathname.split('/');
+  if (!englishOnly && !SUPPORTED_LOCALES.includes(firstSegment)) {
+    const path = pathname === '/' ? '/' : pathname;
+    window.history.replaceState(null, '', `/${locale}${path}${search}${hash}`);
   }
+  initLocales(locale, pathname);
 
-  const app = createApp(App);
-  const router = createRouter({
-    history: createWebHistory(`/${locale}/`),
-    routes
-  });
+  // Pre-rendered pages (docs) carry data-ssg on #app and are hydrated instead of re-rendered
+  const hydrate = document.getElementById('app')?.hasAttribute('data-ssg') ?? false;
 
-  // The edge worker pre-renders head tags for crawlers (marked with data-edge).
+  // Head tags injected at build time or by the edge worker are marked with data-edge.
   // Remove them so unhead is the single owner of <head> once the app runs.
   document.head.querySelectorAll('[data-edge]').forEach((el) => el.remove());
-  app.use(createHead());
 
-  // Load language asyncrhonously to avoid bundling all languages
-  await installI18n(app, locale);
-  app.config.globalProperties.$locale = locale;
+  const { app, router } = await createMeteostatApp({
+    locale,
+    history: createWebHistory('/'),
+    head: createHead(),
+    hydrate
+  });
 
-  // API Base URL
-  app.config.globalProperties.$api = 'https://d.meteostat.net' as string;
-
-  // App state
-  app.config.globalProperties.$state = {
-    loading: []
-  };
-
-  // Pinia store
-  app.use(createPinia());
-
-  // FontAwesome Icons
-  app.component('Icon', FontAwesomeIcon);
-
-  app.config.globalProperties.$loading = (uid: string): void => {
-    // Add loading class to body
-    document.body.classList.add('loading');
-    // Add uid to loading queue
-    app.config.globalProperties.$state.loading.push(uid);
-  };
-  app.config.globalProperties.$loaded = (uid?: string): void => {
-    // Remove uid from loading queue
-    if (uid) {
-      app.config.globalProperties.$state.loading = app.config.globalProperties.$state.loading.filter(
-        (item: string): boolean => item !== uid
-      );
+  // i18n messages are loaded once per page load: crossing into another locale is a full navigation
+  router.beforeEach((to) => {
+    // The docs are English-only, so their chrome needs the English messages
+    const target = (to.params.locale as string | undefined) ?? (isEnglishOnlyPath(to.path) ? 'en' : undefined);
+    if (target && target !== loadedLocale()) {
+      window.location.assign(to.fullPath);
+      return false;
     }
-    // Remove loading class from body if queue is empty
-    if (app.config.globalProperties.$state.loading.length === 0) {
-      document.body.classList.remove('loading');
-    }
-  };
+    return true;
+  });
+
   // Set loading state before each route
-  router.beforeEach(() => {
+  router.beforeEach((to, from) => {
+    if (to.path === from.path && to.hash !== from.hash) return;
+    // Docs pages render their own skeletons; no full-screen spinner between them
+    if (isEnglishOnlyPath(to.path) && isEnglishOnlyPath(from.path)) return;
     // Set loading state
     app.config.globalProperties.$loading('router');
-    // Reset page state
+    // Reset page state (scrolling is handled by scrollBehavior)
     (document?.activeElement as HTMLElement)?.blur();
-    window.scrollTo(0, 0);
   });
-  // Scroll to top after each navigation
   router.afterEach(async (to: Record<string, any>, from: Record<string, any>) => {
     // Remove loading state
     app.config.globalProperties.$loaded('router');
     // Exclude replace navigations
     if (
       to.fullPath === from.fullPath ||
+      (to.path === from.path && to.hash !== from.hash) ||
       (to.name === 'Place' && !(to.query.s || to.query.t)) ||
       (to.name === 'Station' && !to.query.t)
     ) {
       return true;
     }
-    // Track page view
-    window._paq?.push(['setCustomUrl', location.pathname + location.search]);
-    window._paq?.push(['setDocumentTitle', to.name]);
-    window._paq?.push(['trackPageView']);
-  });
-  // Bootstrap
-  app.config.globalProperties.$bs = await useBootstrap();
-  // Chart.js
-  app.config.globalProperties.$chart = await useChart();
-  // DatePicker
-  const { DatePicker } = await import('v-calendar');
-  app.component('DatePicker', DatePicker);
-  // Tooltip directive
-  app.directive('tooltip', (el: HTMLElement, binding: any) => {
-    if (
-      !window.matchMedia('(hover: none)').matches &&
-      binding?.value &&
-      (typeof binding?.value === 'string' || typeof binding?.value?.title === 'string')
-    ) {
-      if (!app.config.globalProperties.$bs.Tooltip.default.getInstance(el)) {
-        new app.config.globalProperties.$bs.Tooltip.default(
-          el,
-          typeof binding?.value === 'object'
-            ? binding.value
-            : {
-                title: binding.value
-              }
-        );
-      }
-    }
+    // Track page view. Docs pages set a meaningful document.title once their
+    // content has loaded; app routes are tracked by route name.
+    const track = () => {
+      window._paq?.push(['setCustomUrl', location.pathname + location.search]);
+      window._paq?.push(['setDocumentTitle', isEnglishOnlyPath(to.path) ? document.title : to.name]);
+      window._paq?.push(['trackPageView']);
+    };
+    if (isEnglishOnlyPath(to.path)) setTimeout(track, 400);
+    else track();
   });
 
-  app.use(router);
+  // Browser-only libraries
+  app.config.globalProperties.$bs = await useBootstrap();
+  app.config.globalProperties.$chart = await useChart();
+  const { DatePicker } = await import('v-calendar');
+  app.component('DatePicker', DatePicker);
+
   await router.isReady();
+  // The page's Markdown chunk must be loaded before hydration, so the first client render matches the HTML
+  if (englishOnly) await preloadContent(router.currentRoute.value.path);
   app.mount('#app');
+
+  // App links inside the docs point to the visitor's locale (the SSG markup uses English)
+  activatePreferredLocale();
 }
 
 bootstrap();

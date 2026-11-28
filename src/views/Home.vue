@@ -50,11 +50,11 @@
               {{ t('$sections[0].text') }}
             </p>
             <div class="d-grid gap-2 d-md-flex justify-content-md-start">
-              <router-link class="btn btn-primary btn-lg px-4 me-md-2" to="/patrons">
+              <router-link class="btn btn-primary btn-lg px-4 me-md-2" :to="$lp('/patrons')">
                 <icon :icon="['fas', 'user-friends']" class="me-1" />
                 {{ t('patrons') }}
               </router-link>
-              <router-link class="btn btn-danger btn-lg px-4" to="/donate">
+              <router-link class="btn btn-danger btn-lg px-4" :to="$lp('/donate')">
                 <icon :icon="['fas', 'heart']" class="me-1" />
                 {{ t('donation') }}
               </router-link>
@@ -81,10 +81,10 @@
             {{ t('$sections[1].text') }}
           </p>
           <div class="d-grid gap-2 d-md-flex justify-content-md-start">
-            <a class="btn btn-primary btn-lg px-4 me-md-2" href="https://dev.meteostat.net/" target="_blank">
+            <router-link class="btn btn-primary btn-lg px-4 me-md-2" to="/docs">
               <icon :icon="['fas', 'code']" class="me-1" />
               {{ t('documentation') }}
-            </a>
+            </router-link>
             <a class="btn btn-dark btn-lg px-4" href="https://github.com/meteostat" target="_blank" rel="noreferrer">
               <icon :icon="['fab', 'github']" class="me-1" />
               GitHub
@@ -121,7 +121,7 @@ export default defineComponent({
             .then((data) => data.data)
             .then((place) => {
               this.$loaded('myLocation');
-              this.$router.push(`/place/${place.country.toLowerCase()}/${place.id}`);
+              this.$router.push(this.$lp(`/place/${place.country.toLowerCase()}/${place.id}`));
             })
             .catch(() => this.$loaded('myLocation'));
         });

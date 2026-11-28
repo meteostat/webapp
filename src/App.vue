@@ -10,19 +10,20 @@
 
     <!-- Router View -->
     <main class="flex-shrink-0">
-      <router-view :key="$route.path" />
+      <!-- Docs keep their layout (sidebar, scroll position) across pages -->
+      <router-view :key="$route.path.startsWith('/docs') ? '/docs' : $route.path" />
     </main>
 
     <!-- Footer -->
     <Footer />
   </div>
 
-  <!-- Cookie Modal -->
-    <CookieModal v-if="!settings.returning" />
+  <!-- Cookie Modal (client-only: the choice lives in localStorage, pre-rendered pages can't know it) -->
+  <CookieModal v-if="isMounted && !settings.returning" />
 </template>
 
 <script lang="ts">
-import { defineComponent, defineAsyncComponent } from 'vue';
+import { defineComponent, defineAsyncComponent, ref, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useHead } from '@unhead/vue';
 import { useSettingsStore } from '~/stores/settings';
@@ -67,7 +68,10 @@ export default defineComponent({
       }
     });
 
-    return { t, settings };
+    const isMounted = ref(false);
+    onMounted(() => (isMounted.value = true));
+
+    return { t, settings, isMounted };
   },
 
   mounted() {

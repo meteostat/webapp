@@ -96,7 +96,7 @@
       <router-link
         v-for="station in stations"
         :key="station.id"
-        :to="`/station/${station.id}`"
+        :to="$lp(`/station/${station.id}`)"
         class="list-group-item list-group-item-action d-flex align-items-center"
       >
         <span class="text-truncate">{{ station.name }}</span>
