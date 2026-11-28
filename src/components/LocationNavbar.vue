@@ -4,7 +4,7 @@
       <!-- Location Name -->
       <div class="navbar-brand d-flex align-items-center overflow-hidden py-2" @click="scrollTop()">
         <img
-          :src="`https://media.meteostat.net/assets/flags/4x3/${country.toLowerCase()}.svg`"
+          :src="flagUrl(country)"
           class="country-flag me-2"
         />
         <h1 class="d-inline-block text-truncate h5 mb-0">
@@ -44,6 +44,7 @@
 import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { scrollToElement } from '~/utils/spy';
+import { flagUrl } from '~/utils/flags';
 
 export default defineComponent({
   name: 'Subnav',
@@ -70,7 +71,7 @@ export default defineComponent({
   setup(): Record<string, any> {
     const { t } = useI18n();
 
-    return { t };
+    return { t, flagUrl };
   },
 
   data(): Record<string, any> {

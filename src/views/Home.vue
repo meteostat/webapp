@@ -22,7 +22,7 @@
       <div class="overflow-hidden" style="max-height: 30vh">
         <div class="container px-5">
           <img
-            src="https://media.meteostat.net/assets/hero-map.png"
+            src="/assets/images/hero-map.png"
             class="img-fluid border rounded-3 shadow-lg mb-4"
             width="698"
             height="380"
@@ -36,7 +36,7 @@
         <div class="row flex-lg-row-reverse align-items-center g-5 py-5">
           <div class="col-10 col-sm-8 col-lg-6">
             <img
-              src="https://media.meteostat.net/assets/illustration-community.svg"
+              src="/assets/images/illustration-community.svg"
               class="d-block mx-lg-auto img-fluid"
               width="700"
               loading="lazy"
@@ -67,7 +67,7 @@
       <div class="row align-items-center g-5 py-5">
         <div class="col-10 col-sm-8 col-lg-6">
           <img
-            src="https://media.meteostat.net/assets/illustration-code.svg"
+            src="/assets/images/illustration-code.svg"
             class="d-block mx-lg-auto img-fluid"
             height="500"
             loading="lazy"

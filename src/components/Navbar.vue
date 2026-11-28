@@ -5,7 +5,7 @@
       <div class="container-fluid">
         <router-link class="navbar-brand d-flex align-items-center p-0" :to="{ name: 'Home' }">
           <img
-            src="https://media.meteostat.net/icon.svg"
+            src="/assets/images/logo.svg"
             class="logo d-inline-block align-text-top"
             width="36"
             height="36"
@@ -29,7 +29,7 @@
             @keyup.enter="search"
           />
           <span class="input-group-text d-none d-lg-flex border-0">
-            <img src="https://media.meteostat.net/assets/search-hotkey.svg" />
+            <img src="/assets/images/search-hotkey.svg" />
           </span>
           <div v-if="results.places || results.stations" ref="results" class="search-results list-group">
             <div v-if="results.places" class="search-category list-group-item fw-bold">
@@ -42,7 +42,7 @@
               :to="`/place/${place.country.toLowerCase()}/${place.id}`"
             >
               <img
-                :src="`https://media.meteostat.net/assets/flags/4x3/${place.country.toLowerCase()}.svg`"
+                :src="flagUrl(place.country)"
                 class="country-flag me-2"
               />
               <span class="text-truncate">
@@ -62,7 +62,7 @@
               :to="`/station/${station.id}`"
             >
               <img
-                :src="`https://media.meteostat.net/assets/flags/4x3/${station.country.toLowerCase()}.svg`"
+                :src="flagUrl(station.country)"
                 class="country-flag me-2"
               />
               <span class="text-truncate me-1">
@@ -137,6 +137,7 @@
 <script lang="ts">
 import { defineComponent, defineAsyncComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { flagUrl } from '~/utils/flags';
 import DebounceMixin from './Debounce.mixin';
 
 /**
@@ -156,7 +157,7 @@ export default defineComponent({
   setup(): Record<string, any> {
     const { t } = useI18n();
 
-    return { t };
+    return { t, flagUrl };
   },
 
   data(): Record<string, any> {

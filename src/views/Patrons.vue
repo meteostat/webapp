@@ -4,7 +4,7 @@
       <div class="row align-items-center g-5 py-5">
         <div class="col-10 col-sm-8 col-lg-6 align-items-center">
           <img
-            src="https://media.meteostat.net/assets/cla.jpg"
+            src="/assets/images/cla.jpg"
             class="d-block mx-lg-auto img-fluid rounded shadow"
             alt="Christian Lamprecht"
             width="400"
