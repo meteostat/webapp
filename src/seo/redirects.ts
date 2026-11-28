@@ -1,0 +1,120 @@
+/**
+ * Legacy URL redirects (PLAN.md §9.1, §16). Framework-free: used by the edge worker, the router and tests.
+ *
+ *  - dev.meteostat.net/<path>          → /docs/<path> (Docusaurus, .html stripped)
+ *  - former cookbook (docs and blog)   → docs examples / Python docs
+ *  - former blog (/blog, /{locale}/blog) → the closest docs page
+ *  - VuePress-era paths (meteostat.github.io) → their current equivalents
+ */
+
+/** Former cookbook pages (dev.meteostat.net/cookbook/…) */
+export const COOKBOOK_REDIRECTS: Record<string, string> = {
+  '/cookbook': '/docs/examples',
+  '/cookbook/python': '/docs/examples',
+  '/cookbook/data': '/docs/examples',
+  '/cookbook/python/location-input': '/docs/python/timeseries#location-input',
+  '/cookbook/python/merging-time-series': '/docs/python/timeseries#merging',
+  '/cookbook/python/dwd-climate-data': '/docs/examples/dwd-climate-data',
+  '/cookbook/data/germany-tmax-heatmap': '/docs/examples/germany-temperature-heatmap'
+};
+
+/** Former blog posts (meteostat.net/{locale}/blog/<slug> and /blog/<slug>) → closest current page */
+export const BLOG_REDIRECTS: Record<string, string> = {
+  // Cookbook recipes that lived in the blog for a while
+  'python-location-input': '/docs/python/timeseries#location-input',
+  'merging-time-series-python': '/docs/python/timeseries#merging',
+  'dwd-climate-data-python': '/docs/examples/dwd-climate-data',
+  'germany-temperature-heatmap': '/docs/examples/germany-temperature-heatmap',
+  // Posts from the former CMS blog (2020–2021)
+  'analyze-historical-weather-data-python': '/docs/python',
+  'python-library-stable-release': '/docs/python',
+  'obtain-weather-data-any-location-python': '/docs/python/points',
+  'open-directory-weather-stations': '/docs/data/weather-stations',
+  'introduction-meteostat-rapidapi': '/docs/api',
+  'meteostat-joins-rapidapi': '/docs/api',
+  'shutdown-api-version-1': '/docs/api',
+  'relaunching-web-app-cloudflare-workers': '/docs',
+  'new-chapter-meteostat': '/docs',
+  'climate-data-for-everyone': '/',
+  'mild-winter-europe': '/'
+};
+
+/**
+ * Target for a former blog URL, given the path after /blog ('' for the index, '/<slug>',
+ * '/tag/<tag>', '/rss.xml', …). Unknown posts and all tag pages go to the docs.
+ */
+export function blogRedirect(rest: string): string {
+  const clean = rest.replace(/\/+$/, '');
+  const slug = clean.match(/^\/([\w-]+)$/)?.[1];
+  if (slug && BLOG_REDIRECTS[slug]) return BLOG_REDIRECTS[slug];
+  if (clean === '/tag/cookbook') return '/docs/examples';
+  return '/docs';
+}
+
+/** VuePress-era docs (before Docusaurus) → current docs paths (without /docs prefix) */
+const LEGACY_PATHS: Record<string, string> = {
+  '/guide': '/overview',
+  '/sources': '/providers',
+  '/bulk': '/data/bulk',
+  '/bulk/hourly': '/data/bulk/hourly',
+  '/bulk/daily': '/data/bulk/daily',
+  '/bulk/monthly': '/data/bulk/monthly',
+  '/bulk/normals': '/data/bulk',
+  '/bulk/stations': '/data/weather-stations',
+  '/python/hourly': '/python/timeseries/hourly',
+  '/python/daily': '/python/timeseries/daily',
+  '/python/monthly': '/python/timeseries/monthly',
+  '/python/point': '/python/points',
+  '/python/api/hourly': '/python/api/meteostat.hourly',
+  '/python/api/daily': '/python/api/meteostat.daily',
+  '/python/api/monthly': '/python/api/meteostat.monthly',
+  '/python/api/normals': '/python/api/meteostat.normals',
+  '/python/api/point': '/python/api/meteostat.Point',
+  '/python/api/units': '/python/api/meteostat.UnitSystem',
+  '/python/api/stations': '/python/api/meteostat.stations',
+  '/python/api/stations/nearby': '/python/api/meteostat.stations.nearby',
+  '/python/api/stations/inventory': '/python/api/meteostat.stations.inventory',
+  '/python/api/timeseries': '/python/api/meteostat.TimeSeries',
+  '/python/api/timeseries/fetch': '/python/api/meteostat.TimeSeries.fetch',
+  '/python/api/timeseries/count': '/python/api/meteostat.TimeSeries.count',
+  '/python/api/timeseries/interpolate': '/python/api/meteostat.interpolate'
+};
+
+const LEGACY_PREFIXES: [string, string][] = [
+  ['/python/api/normals/', '/python/api/meteostat.normals'],
+  ['/python/api/stations/', '/python/api/meteostat.stations'],
+  ['/python/api/timeseries/', '/python/api/meteostat.TimeSeries']
+];
+
+/** Files that moved under /docs */
+const FILES = new Set(['/parameters.json', '/providers.json', '/context7.json', '/llms.txt']);
+
+/**
+ * Target for a dev.meteostat.net path (no query/hash), e.g.
+ * /formats.html → /docs/formats, /cookbook → /docs/examples
+ */
+export function devSiteRedirect(pathname: string): string {
+  let p = decodeURIComponent(pathname)
+    .replace(/\/index\.html$/, '')
+    .replace(/\.html$/, '')
+    .replace(/\/+$/, '');
+  if (p === '' || p === '/search' || p === '/markdown-page') return '/docs';
+  if (FILES.has(p)) return `/docs${p}`;
+  if (p.startsWith('/changelog/')) return `/docs${p}`;
+  // Docusaurus tag pages only listed cookbook recipes
+  if (p === '/tags' || p.startsWith('/tags/')) return '/docs/examples';
+  if (COOKBOOK_REDIRECTS[p]) return COOKBOOK_REDIRECTS[p];
+  if (LEGACY_PATHS[p]) p = LEGACY_PATHS[p];
+  else {
+    const prefix = LEGACY_PREFIXES.find(([from]) => p.startsWith(from));
+    if (prefix) p = prefix[1];
+  }
+  return `/docs${p}`;
+}
+
+/** /docs/cookbook… (old docs paths under the new prefix) → examples */
+export function docsCookbookRedirect(pathname: string): string | undefined {
+  const p = pathname.replace(/\/+$/, '');
+  if (!p.startsWith('/docs/cookbook')) return undefined;
+  return COOKBOOK_REDIRECTS[p.slice('/docs'.length)] ?? '/docs/examples';
+}
