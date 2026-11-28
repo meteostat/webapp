@@ -368,8 +368,6 @@ export default defineComponent({
         });
         // Hide offcanvas
         this.$bs.Offcanvas.default.getInstance(this.$refs.dateRange)?.hide();
-        // Hide sub navbar menu
-        this.$bs.Collapse.default.getInstance(this.$refs.subnav)?.hide();
       }
     },
 
