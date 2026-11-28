@@ -1,6 +1,7 @@
 /* Meteostat Custom Styling */
 @import './variables';
 @import './typography';
+@import './tokens';
 
 /* Bootstrap CSS */
 @import 'bootstrap/scss/functions';
@@ -37,6 +38,9 @@
 
 @import 'bootstrap/scss/helpers';
 @import 'bootstrap/scss/utilities/api';
+
+/* Sticky section bar (docs, stations, places) */
+@import './subbar';
 
 /* Utilities */
 @import './utils';
