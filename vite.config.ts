@@ -2,17 +2,22 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import Vue from '@vitejs/plugin-vue';
 import VueI18n from '@intlify/unplugin-vue-i18n/vite';
+import content from './plugins/content/index.ts';
 
 const src = fileURLToPath(new URL('./src', import.meta.url));
 
 export default defineConfig({
   resolve: {
     alias: {
-      '~/': `${src}/`
+      '~/': `${src}/`,
+      '@content/': `${fileURLToPath(new URL('./plugins/content', import.meta.url))}/`,
+      '@docs-data/': `${fileURLToPath(new URL('./docs/_data', import.meta.url))}/`
     }
   },
 
   plugins: [
+    // Docs: Markdown compiled at build time
+    content(),
     Vue(),
     VueI18n({
       include: [`${src}/i18n/translations/**`],
