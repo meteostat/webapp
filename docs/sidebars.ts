@@ -11,7 +11,7 @@ import type { SidebarsConfig } from '../plugins/content/types.ts';
 
 const sidebars: SidebarsConfig = {
   docsSidebar: {
-    label: 'Introduction',
+    label: 'Documentation',
     items: [
       { type: 'doc', id: 'overview' },
       { type: 'doc', id: 'formats' },
