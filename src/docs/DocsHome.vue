@@ -608,6 +608,18 @@ useContentHead(
   @include media-breakpoint-up(md) {
     gap: 6rem;
   }
+
+  // Phones: both nodes share the row instead of overflowing it
+  @include media-breakpoint-down(sm) {
+    gap: 0.75rem;
+    width: 100%;
+
+    .stack-node {
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 0.8rem 0.6rem;
+    }
+  }
 }
 
 .stack-node {
@@ -661,6 +673,17 @@ useContentHead(
 
   @include media-breakpoint-down(md) {
     gap: 6rem;
+  }
+
+  // Phones: one arrow under the center of each node
+  @include media-breakpoint-down(sm) {
+    justify-content: space-around;
+    gap: 0;
+    width: 100%;
+
+    &.single {
+      justify-content: center;
+    }
   }
 
   span {
