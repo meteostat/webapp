@@ -20,15 +20,15 @@
           >
             <template v-slot:toolbarButtons>
               <!-- Station Selector -->
-              <div class="btn-group" role="group">
+              <div class="dropdown">
                 <button
                   class="btn btn-light d-flex align-items-center station-selector-btn"
                   type="button"
                   data-bs-toggle="dropdown"
                   aria-expanded="false"
                 >
-                  <icon :icon="['fas', 'map-marker-alt']" class="d-md-none" />
-                  <span class="station-selector-name d-none d-md-inline text-truncate">
+                  <icon :icon="['fas', 'map-marker-alt']" />
+                  <span class="station-selector-name d-none d-md-inline text-truncate ms-2">
                     {{ selectedStation?.name }}
                   </span>
                 </button>
@@ -44,7 +44,7 @@
                         :class="{ 'text-muted': !s.active && s.id !== selectedStation?.id }"
                         >{{ s?.name }}</span
                       >
-                      <span class="badge ms-auto bg-light border text-dark"
+                      <span class="station-selector-distance ms-auto"
                         >{{ Math.round(s.distance / 1000) }} km</span
                       >
                     </a>
@@ -202,7 +202,29 @@ export default defineComponent({
 
 .station-selector-list {
   width: auto;
-  max-width: min(300px, 90vw);
+  min-width: 260px;
+  max-width: min(320px, 90vw);
+}
+
+// Same height as the other toolbar buttons, also when only the icon shows
+.station-selector-btn {
+  height: 38px;
+}
+
+.station-selector-distance {
+  flex-shrink: 0;
+  padding: 0.15rem 0.4rem;
+  border-radius: 5px;
+  background: var(--ms-surface-2);
+  color: var(--ms-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dropdown-item.active .station-selector-distance {
+  background: rgba(var(--ms-primary-rgb), 0.12);
+  color: inherit;
 }
 
 .station-selector-name {
