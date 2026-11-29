@@ -160,6 +160,19 @@ describe('markdown pipeline', () => {
   const html = async (md: string, c = ctx()) =>
     (await renderMarkdown(md, c)).segments.map((s) => ('html' in s ? s.html : `[${s.widget}]`)).join('');
 
+  it('rejects scriptable raw HTML but keeps harmless HTML', async () => {
+    const errors: string[] = [];
+    const c = ctx({ error: (message) => errors.push(message) });
+    const out = await html(
+      '<details><summary>More</summary>Text<br/></details>\n\n' +
+        '<img src="x.png" onerror="alert(1)">\n\n<a href="javascript:alert(1)">x</a>\n\n<script>alert(1)</script>\n',
+      c
+    );
+    expect(out).toContain('<details>');
+    expect(out).not.toMatch(/onerror|javascript:|<script/i);
+    expect(errors).toHaveLength(3);
+  });
+
   it('lifts the H1 and supports explicit heading ids', async () => {
     const result = await renderMarkdown('# Title\n\n## 🔌 Access {#access}\n\n## Plain heading\n', ctx());
     expect(result.h1).toBe('Title');

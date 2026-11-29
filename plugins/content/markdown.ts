@@ -10,6 +10,7 @@ import remarkGfm from 'remark-gfm';
 import remarkDirective from 'remark-directive';
 import remarkRehype from 'remark-rehype';
 import rehypeRaw from 'rehype-raw';
+import rehypeSafeHtml from './rehype/safe-html.ts';
 import rehypeShikiFromHighlighter from '@shikijs/rehype/core';
 import { createHighlighter, type HighlighterGeneric } from 'shiki';
 import type { Root, RootContent, Element } from 'hast';
@@ -129,6 +130,8 @@ export async function renderMarkdown(source: string, ctx: RenderContext): Promis
     .use(remarkLinks, ctx)
     .use(remarkRehype, { allowDangerousHtml: true })
     .use(rehypeRaw)
+    // Pages are rendered with v-html: no scriptable HTML from authored Markdown
+    .use(rehypeSafeHtml, { error: ctx.error })
     .use(rehypeShikiFromHighlighter, await getHighlighter(), {
       themes: { light: 'github-light', dark: 'github-dark' },
       defaultColor: false,
