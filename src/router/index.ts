@@ -102,14 +102,10 @@ const appRoutes: RouteRecordRaw[] = [
     component: (): Promise<any> => import('~/views/Support.vue')
   },
   {
-    path: 'legal',
+    // Imprint and privacy policy moved to the docs (the worker answers these with a 301)
+    path: ':page(legal|privacy)',
     name: 'Legal',
-    component: (): Promise<any> => import('~/views/Page.vue')
-  },
-  {
-    path: 'privacy',
-    name: 'Privacy',
-    component: (): Promise<any> => import('~/views/Page.vue')
+    redirect: (to) => `/docs/${to.params.page}`
   },
   {
     path: ':pathMatch(.*)*',

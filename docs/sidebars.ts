@@ -24,7 +24,9 @@ const sidebars: SidebarsConfig = {
       { type: 'doc', id: 'contribute' },
       { type: 'doc', id: 'donate' },
       { type: 'doc', id: 'ai' },
-      { type: 'doc', id: 'faq' }
+      { type: 'doc', id: 'faq' },
+      { type: 'doc', id: 'legal' },
+      { type: 'doc', id: 'privacy' }
     ]
   },
   pythonSidebar: {

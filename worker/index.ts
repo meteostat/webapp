@@ -44,7 +44,8 @@ const API_CACHE_TTL = 60 * 60 * 24; // 1 day at the edge
 
 /** Pages that exist in every language (mirrors translateableRoutes in Footer.vue) */
 const TRANSLATED_STATIC_PAGES = new Set(['/donate', '/patrons', '/about', '/support']);
-const UNTRANSLATED_STATIC_PAGES = new Set(['/legal', '/privacy']);
+/** Imprint and privacy policy, now English-only docs pages */
+const LEGAL_PAGES = new Set(['/legal', '/privacy']);
 
 interface PageMeta {
   status: number;
@@ -251,7 +252,7 @@ async function legacyPlaceRedirect(locale: string, placemark: string, url: URL):
 async function resolvePage(locale: string, path: string, url: URL): Promise<Response | PageMeta> {
   if (path === '/') return defaultPage(locale, '', true);
   if (TRANSLATED_STATIC_PAGES.has(path)) return defaultPage(locale, path, true);
-  if (UNTRANSLATED_STATIC_PAGES.has(path)) return defaultPage(locale, path, false);
+  if (LEGAL_PAGES.has(path)) return redirect(new URL(`/docs${path}`, url), 301);
 
   const segments = path.slice(1).split('/').map(decodeURIComponent);
   const [section, a, b] = segments;

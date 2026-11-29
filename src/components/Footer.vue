@@ -61,12 +61,12 @@
       </div>
       <i18n-t keypath="$legal" tag="small">
         <template #legal>
-          <a :href="t('$legalLink')">
+          <a href="/docs/legal">
             {{ t('legalDisclosure') }}
           </a>
         </template>
         <template #privacy>
-          <a :href="t('$privacyLink')">
+          <a href="/docs/privacy">
             {{ t('privacy') }}
           </a>
         </template>
@@ -181,9 +181,7 @@ footer ul a > i {
     "privacy": "Privacy",
     "sources": "sources",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Weather data provided by {noaa}, {dwd} and {ec}. Learn more about our {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Weather data provided by {noaa}, {dwd} and {ec}. Learn more about our {sources}."
   },
   "de": {
     "aboutMeteostat": "Über Meteostat",
@@ -193,9 +191,7 @@ footer ul a > i {
     "privacy": "Datenschutz",
     "sources": "Quellen",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Wetterdaten bereitgestellt von {noaa}, {dwd} und {ec}. Erfahren Sie mehr über unsere {sources}.",
-    "$legalLink": "/de/legal",
-    "$privacyLink": "/de/privacy"
+    "$sources": "Wetterdaten bereitgestellt von {noaa}, {dwd} und {ec}. Erfahren Sie mehr über unsere {sources}."
   },
   "it": {
     "aboutMeteostat": "Informazioni su Meteostat",
@@ -204,8 +200,6 @@ footer ul a > i {
     "legalDisclosure": "Note legali",
     "privacy": "Privacy",
     "sources": "fonti",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
     "$sources": "Dati meteo forniti da {noaa}, {dwd} e {ec}. Scopri di più sulle nostre {sources}."
   },
@@ -217,8 +211,6 @@ footer ul a > i {
     "privacy": "Privacidad",
     "sources": "fuentes",
     "$sources": "Datos meteorológicos proporcionados por {noaa}, {dwd} y {ec}. Más información sobre nuestras {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}."
   },
   "nl": {
@@ -229,9 +221,7 @@ footer ul a > i {
     "privacy": "Privacy",
     "sources": "bronnen",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Weergegevens verstrekt door {noaa}, {dwd} en {ec}. Meer informatie over onze {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Weergegevens verstrekt door {noaa}, {dwd} en {ec}. Meer informatie over onze {sources}."
   },
   "fr": {
     "aboutMeteostat": "À propos de Meteostat",
@@ -241,9 +231,7 @@ footer ul a > i {
     "privacy": "Confidentialité",
     "sources": "sources",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Données météorologiques fournies par {noaa}, {dwd} et {ec}. En savoir plus sur nos {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Données météorologiques fournies par {noaa}, {dwd} et {ec}. En savoir plus sur nos {sources}."
   },
   "pt": {
     "aboutMeteostat": "Sobre o Meteostat",
@@ -253,9 +241,7 @@ footer ul a > i {
     "privacy": "Privacidade",
     "sources": "fontes",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Dados meteorológicos fornecidos por {noaa}, {dwd} e {ec}. Saiba mais sobre as nossas {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Dados meteorológicos fornecidos por {noaa}, {dwd} e {ec}. Saiba mais sobre as nossas {sources}."
   },
   "ru": {
     "aboutMeteostat": "О Meteostat",
@@ -265,9 +251,7 @@ footer ul a > i {
     "privacy": "Конфиденциальность",
     "sources": "источниках",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Погодные данные предоставлены {noaa}, {dwd} и {ec}. Узнайте больше о наших {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Погодные данные предоставлены {noaa}, {dwd} и {ec}. Узнайте больше о наших {sources}."
   }
 }
 </i18n>
