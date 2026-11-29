@@ -20,6 +20,7 @@ import {
   faArrowDown,
   faArrowRight,
   faExclamationCircle,
+  faRedo,
   faPlay,
   faBackward,
   faForward,
@@ -68,6 +69,7 @@ library.add(
   faArrowUp,
   faArrowDown,
   faExclamationCircle,
+  faRedo,
   faPlay,
   faBackward,
   faForward,
@@ -153,19 +155,32 @@ export async function createMeteostatApp({ locale, history, head, hydrate = fals
   app.config.globalProperties.$locale = locale;
   app.config.globalProperties.$lp = localePath;
   app.config.globalProperties.$api = 'https://d.meteostat.net';
+  // Loading state: a non-blocking progress bar (App.vue) while any task is pending.
+  // A task that never finishes is dropped after LOADING_LIMIT, so the bar can't stick.
+  const LOADING_LIMIT = 30_000;
+  const loadingTimers = new Map<string, ReturnType<typeof setTimeout>>();
   app.config.globalProperties.$state = { loading: [] };
   app.config.globalProperties.$loading = (uid: string): void => {
+    const state = app.config.globalProperties.$state;
+    if (!state.loading.includes(uid)) state.loading.push(uid);
+    clearTimeout(loadingTimers.get(uid));
+    loadingTimers.set(
+      uid,
+      setTimeout(() => app.config.globalProperties.$loaded(uid), LOADING_LIMIT)
+    );
     document.body.classList.add('loading');
-    app.config.globalProperties.$state.loading.push(uid);
+    document.body.setAttribute('aria-busy', 'true');
   };
   app.config.globalProperties.$loaded = (uid?: string): void => {
+    const state = app.config.globalProperties.$state;
     if (uid) {
-      app.config.globalProperties.$state.loading = app.config.globalProperties.$state.loading.filter(
-        (item: string): boolean => item !== uid
-      );
+      state.loading = state.loading.filter((item: string): boolean => item !== uid);
+      clearTimeout(loadingTimers.get(uid));
+      loadingTimers.delete(uid);
     }
-    if (app.config.globalProperties.$state.loading.length === 0) {
+    if (state.loading.length === 0) {
       document.body.classList.remove('loading');
+      document.body.removeAttribute('aria-busy');
     }
   };
 

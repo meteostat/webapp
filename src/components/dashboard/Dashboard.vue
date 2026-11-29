@@ -103,7 +103,8 @@
 
     <!-- Climate Data -->
     <Section id="climate" :title="t('climate')">
-      <Climate :key="`${station}-${normals?.length}`" :normals="normals" />
+      <LoadError v-if="normalsError" @retry="fetchNormalsData" />
+      <Climate v-else :key="`${station}-${normals?.length}`" :normals="normals" />
     </Section>
   </div>
 
@@ -181,6 +182,8 @@ import {
 import { useSettingsStore } from '~/stores/settings';
 import Help from '~/components/Help.vue';
 import Section from '~/components/dashboard/Section.vue';
+import LoadError from '~/components/alerts/LoadError.vue';
+import { fetchJson } from '~/utils/api';
 import Ad from '~/components/Ad.vue';
 
 /**
@@ -197,6 +200,7 @@ export default defineComponent({
 
   components: {
     Section,
+    LoadError,
     Help,
     Hourly,
     Daily,
@@ -273,6 +277,7 @@ export default defineComponent({
         }
       ],
       normals: null,
+      normalsError: false,
       suggestions: [
         // Today
         new Date(),
@@ -405,11 +410,12 @@ export default defineComponent({
         url += '&units=imperial';
       }
       // Fetch data
-      await fetch(url)
-        .then((response) => response.json())
-        .then((data) => {
-          this.normals = data.data;
-        });
+      this.normalsError = false;
+      try {
+        this.normals = (await fetchJson(url)).data;
+      } catch {
+        this.normalsError = true;
+      }
     },
 
     getUpdatedQuery(): any {

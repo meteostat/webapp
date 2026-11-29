@@ -119,6 +119,15 @@ async function bootstrap(): Promise<void> {
     // Reset page state (scrolling is handled by scrollBehavior)
     (document?.activeElement as HTMLElement)?.blur();
   });
+  // A route that fails to load (e.g. its code chunk is gone after a deploy) must not leave
+  // the loading state on; a fresh page load fetches the current chunks
+  router.onError((error, to) => {
+    app.config.globalProperties.$loaded('router');
+    if (/dynamically imported module|Importing a module script failed/i.test(String(error))) {
+      window.location.assign(to.fullPath);
+    }
+  });
+
   router.afterEach(async (to: Record<string, any>, from: Record<string, any>) => {
     // Remove loading state
     app.config.globalProperties.$loaded('router');

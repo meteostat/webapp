@@ -1,9 +1,7 @@
 <template>
   <div class="d-flex flex-column h-100">
-    <!-- Loading Animation -->
-    <div class="loading-overlay d-none">
-      <div class="spinner-border text-primary" role="status" />
-    </div>
+    <!-- Loading: thin progress bar at the top, never blocks the page -->
+    <div class="loading-bar" aria-hidden="true" />
 
     <!-- Navbar -->
     <Navbar />

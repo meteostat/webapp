@@ -137,6 +137,7 @@ import { defineComponent, defineAsyncComponent, computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { isEnglishOnlyPath } from '~/i18n/path';
 import { flagUrl } from '~/utils/flags';
+import { fetchJson } from '~/utils/api';
 import { useI18n } from 'vue-i18n';
 import DebounceMixin from './Debounce.mixin';
 
@@ -240,10 +241,17 @@ export default defineComponent({
     async search(this: any): Promise<void> {
       if (this.term.length > 2) {
         this.loadingResults = true;
-        await fetch(`${this.$api}/app/autocomplete?q=${this.term}&lang=${this.$locale}`)
-          .then((response) => response.json())
-          .then((data) => (this.results = data.data))
-          .then(() => (this.loadingResults = false));
+        try {
+          const data = await fetchJson(`${this.$api}/app/autocomplete?q=${this.term}&lang=${this.$locale}`, {
+            timeout: 10_000
+          });
+          this.results = data.data;
+        } catch {
+          // Keep the search usable: no results, the user can type again
+          this.results = {};
+        } finally {
+          this.loadingResults = false;
+        }
         window._paq?.push(['trackSiteSearch', this.term, false, false]);
       } else {
         this.results = {};

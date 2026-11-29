@@ -26,6 +26,9 @@
     </div>
   </div>
   <NotFound v-else-if="notFound" />
+  <div v-else-if="loadError" class="container my-5">
+    <LoadError @retry="fetchMetaData" />
+  </div>
 </template>
 
 <script lang="ts">
@@ -38,6 +41,8 @@ import Navbar from '~/components/LocationNavbar.vue';
 import Meta from '~/components/panels/Meta.vue';
 import AdStickyTop from '~/components/AdStickyTop.vue';
 import NotFound from '~/views/NotFound.vue';
+import LoadError from '~/components/alerts/LoadError.vue';
+import { fetchJson, ApiError } from '~/utils/api';
 
 /**
  * Async Components
@@ -48,6 +53,7 @@ export default defineComponent({
   name: 'Station',
 
   components: {
+    LoadError,
     Navbar,
     Meta,
     Dashboard,
@@ -64,6 +70,7 @@ export default defineComponent({
 
     // Set to true if the API does not know this station
     const notFound = ref(false);
+    const loadError = ref(false);
 
     // Meta tags
     useHead({
@@ -93,7 +100,7 @@ export default defineComponent({
       )
     });
 
-    return { t, format, meta, notFound };
+    return { t, format, meta, notFound, loadError };
   },
 
   data(): Record<string, any> {
@@ -117,16 +124,25 @@ export default defineComponent({
      * Fetch station meta data
      */
     async fetchMetaData(): Promise<void> {
-      await fetch(`${this.$api}/app/proxy/stations/meta?id=${this.$route.params.id}`)
-        .then((response) => response.json())
-        .then((data) => {
-          if (data?.data?.id) {
-            this.meta = data.data;
-          } else {
-            this.notFound = true;
-          }
-        })
-        .catch(() => (this.notFound = true));
+      this.loadError = false;
+      this.$loading('meta');
+      try {
+        const data = await fetchJson(`${this.$api}/app/proxy/stations/meta?id=${this.$route.params.id}`);
+        if (data?.data?.id) {
+          this.meta = data.data;
+        } else {
+          this.notFound = true;
+        }
+      } catch (error) {
+        // Unknown station: 404 page; offline, timeout or server error: retry
+        if (error instanceof ApiError && error.status === 404) {
+          this.notFound = true;
+        } else {
+          this.loadError = true;
+        }
+      } finally {
+        this.$loaded('meta');
+      }
     },
 
     updateNavbarItems(): void {

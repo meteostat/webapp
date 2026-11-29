@@ -93,6 +93,12 @@
       <li class="list-group-item meta-heading">
         <small>{{ t('nearbyStations') }}</small>
       </li>
+      <li v-if="stationsError" class="list-group-item d-flex align-items-center">
+        <span class="text-truncate">{{ t('$phrases.loadError') }}</span>
+        <button type="button" class="btn btn-light btn-sm ms-3 flex-shrink-0" @click="fetchStations">
+          {{ t('$phrases.retry') }}
+        </button>
+      </li>
       <router-link
         v-for="station in stations"
         :key="station.id"
@@ -114,11 +120,12 @@
 import { useI18n } from 'vue-i18n';
 import { format, parseISO } from 'date-fns';
 import Map from './Map.vue';
+import { fetchJson } from '~/utils/api';
 
 export default {
   name: 'Meta',
 
-  emits: ['loaded'],
+  emits: ['loaded', 'error'],
 
   components: {
     Map
@@ -139,19 +146,30 @@ export default {
 
   data() {
     return {
-      stations: []
+      stations: [],
+      stationsError: false
     };
   },
 
-  async mounted() {
-    await fetch(
-      `${this.$api}/app/nearby?lat=${this.data.location.latitude}&lon=${this.data.location.longitude}&lang=${this.$locale}&limit=7`
-    )
-      .then((response) => response.json())
-      .then((data) => {
+  mounted() {
+    this.fetchStations();
+  },
+
+  methods: {
+    /** Nearby stations; place pages pick their station from this list */
+    async fetchStations(): Promise<void> {
+      this.stationsError = false;
+      try {
+        const data = await fetchJson(
+          `${this.$api}/app/nearby?lat=${this.data.location.latitude}&lon=${this.data.location.longitude}&lang=${this.$locale}&limit=7`
+        );
         this.stations = data.data;
         this.$emit('loaded', this.stations);
-      });
+      } catch {
+        this.stationsError = true;
+        this.$emit('error');
+      }
+    }
   }
 };
 </script>

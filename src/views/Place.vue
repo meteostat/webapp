@@ -53,10 +53,12 @@
               </div>
             </template>
           </Dashboard>
+          <!-- Nearby stations failed: no station to show -->
+          <LoadError v-else-if="stationsError" @retry="retryStations" />
         </div>
         <div class="col-12 col-lg-4">
           <!-- Meta Data -->
-          <Meta :data="meta" @loaded="setNearbyStations" />
+          <Meta ref="metaPanel" :data="meta" @loaded="setNearbyStations" @error="stationsError = true" />
           <!-- Ads -->
           <AdStickyTop />
         </div>
@@ -64,6 +66,9 @@
     </div>
   </div>
   <NotFound v-else-if="notFound" />
+  <div v-else-if="loadError" class="container my-5">
+    <LoadError @retry="fetchMetaData" />
+  </div>
 </template>
 
 <script lang="ts">
@@ -76,6 +81,8 @@ import Navbar from '../components/LocationNavbar.vue';
 import Meta from '../components/panels/Meta.vue';
 import AdStickyTop from '~/components/AdStickyTop.vue';
 import NotFound from '~/views/NotFound.vue';
+import LoadError from '~/components/alerts/LoadError.vue';
+import { fetchJson, ApiError } from '~/utils/api';
 
 /**
  * Async Components
@@ -86,6 +93,7 @@ export default defineComponent({
   name: 'Place',
 
   components: {
+    LoadError,
     Navbar,
     Meta,
     Dashboard,
@@ -101,6 +109,7 @@ export default defineComponent({
 
     // Set to true if the API does not know this place
     const notFound = ref(false);
+    const loadError = ref(false);
 
     // Meta tags
     useHead({
@@ -130,13 +139,14 @@ export default defineComponent({
       )
     });
 
-    return { t, format, meta, notFound };
+    return { t, format, meta, notFound, loadError };
   },
 
   data(): Record<string, any> {
     return {
       nearbyStations: [],
-      selectedStation: null
+      selectedStation: null,
+      stationsError: false
     };
   },
 
@@ -149,22 +159,34 @@ export default defineComponent({
      * Fetch place meta data
      */
     async fetchMetaData(): Promise<void> {
-      await fetch(
-        `${this.$api}/app/place?country=${this.$route.params.country}&id=${this.$route.params.id}&lang=${this.$locale}`
-      )
-        .then((response) => response.json())
-        .then((data) => {
-          if (data?.data?.id) {
-            this.meta = data.data;
-          } else {
-            this.notFound = true;
-          }
-        })
-        .catch(() => (this.notFound = true));
+      this.loadError = false;
+      this.$loading('meta');
+      try {
+        const data = await fetchJson(`${this.$api}/app/place?country=${this.$route.params.country}&id=${this.$route.params.id}&lang=${this.$locale}`);
+        if (data?.data?.id) {
+          this.meta = data.data;
+        } else {
+          this.notFound = true;
+        }
+      } catch (error) {
+        // Unknown place: 404 page; offline, timeout or server error: retry
+        if (error instanceof ApiError && error.status === 404) {
+          this.notFound = true;
+        } else {
+          this.loadError = true;
+        }
+      } finally {
+        this.$loaded('meta');
+      }
     },
 
     updateNavbarItems(): void {
       (this.$refs as any).subnav.updateItems();
+    },
+
+    retryStations(): void {
+      this.stationsError = false;
+      (this.$refs as any).metaPanel?.fetchStations();
     },
 
     setNearbyStations(stations: Array<any>) {

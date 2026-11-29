@@ -42,6 +42,9 @@
     </div>
   </template>
 
+  <!-- Request failed -->
+  <LoadError v-else-if="error" class="mt-3" @retry="fetchData" />
+
   <!-- No Data -->
   <template v-else-if="meta.generated">
     <NoData />
@@ -74,6 +77,7 @@ import Section from '../Section.vue';
 import Chart from '../../charts/Chart.vue';
 import { tsTooltips, tsPointRadius, tsScales } from '~/components/charts/timeseries.config';
 import Ad from '~/components/Ad.vue';
+import { fetchJson } from '~/utils/api';
 
 /**
  * Async Components
@@ -81,6 +85,7 @@ import Ad from '~/components/Ad.vue';
 const Export = defineAsyncComponent(() => import('../Export.vue'));
 const Table = defineAsyncComponent(() => import('../tables/Hourly.vue'));
 const NoData = defineAsyncComponent(() => import('../../alerts/NoData.vue'));
+const LoadError = defineAsyncComponent(() => import('../../alerts/LoadError.vue'));
 
 /**
  * Component Definition
@@ -95,6 +100,7 @@ export default defineComponent({
     Chart,
     Table,
     NoData,
+    LoadError,
     Ad
   },
 
@@ -165,6 +171,7 @@ export default defineComponent({
   data() {
     return {
       meta: {},
+      error: false,
       data: []
     };
   },
@@ -441,20 +448,22 @@ export default defineComponent({
         url += '&units=imperial';
       }
       // Get data
-      await fetch(`${url}&start=${this.range[0]}&end=${this.range[1]}`)
-        // Convert to JSON
-        .then((response) => response.json())
-        .then((data) => {
-          this.meta = data.meta;
-          this.data = data.data;
-        })
-        // Finish loading
-        .finally(() => {
-          // Finish loading state
-          this.$loaded('hourly');
-          // Emit event
-          this.$emit('loaded', this.data.length);
-        });
+      this.error = false;
+      try {
+        const data = await fetchJson(`${url}&start=${this.range[0]}&end=${this.range[1]}`);
+        this.meta = data.meta;
+        this.data = data.data;
+      } catch {
+        // Don't keep showing the previous range's data
+        this.meta = {};
+        this.data = [];
+        this.error = true;
+      } finally {
+        this.$loaded('hourly');
+        // After rendering: the page reads the new sections for its section bar
+        await this.$nextTick();
+        this.$emit('loaded', this.data?.length ?? 0);
+      }
     }
   }
 });

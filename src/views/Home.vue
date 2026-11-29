@@ -100,6 +100,7 @@
 import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { encodePlacemark } from '~/utils/placemarks';
+import { fetchJson } from '~/utils/api';
 
 export default defineComponent({
   name: 'Home',
@@ -114,17 +115,26 @@ export default defineComponent({
     async myLocation() {
       if (navigator.geolocation) {
         this.$loading('myLocation');
-        navigator.geolocation.getCurrentPosition(async (position) => {
-          const placemark = encodePlacemark(position.coords.latitude, position.coords.longitude);
-          await fetch(`${this.$api}/app/place?placemark=${placemark}`)
-            .then((response) => response.json())
-            .then((data) => data.data)
-            .then((place) => {
-              this.$loaded('myLocation');
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            const placemark = encodePlacemark(position.coords.latitude, position.coords.longitude);
+            try {
+              const place = (await fetchJson(`${this.$api}/app/place?placemark=${placemark}`)).data;
               this.$router.push(this.$lp(`/place/${place.country.toLowerCase()}/${place.id}`));
-            })
-            .catch(() => this.$loaded('myLocation'));
-        });
+            } catch {
+              // Lookup failed: fall back to the search
+              this.findStations();
+            } finally {
+              this.$loaded('myLocation');
+            }
+          },
+          // Permission denied, position unavailable or timed out: let the user search instead
+          () => {
+            this.$loaded('myLocation');
+            this.findStations();
+          },
+          { timeout: 15_000, maximumAge: 600_000 }
+        );
       }
     },
 

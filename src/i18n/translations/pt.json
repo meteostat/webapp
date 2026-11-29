@@ -25,7 +25,8 @@
   "$phrases": {
     "noData": "Sem dados",
     "someDataMissing": "Faltam alguns dados",
-    "showMore": "Mostrar mais"
+    "loadError": "Não foi possível carregar os dados. Verifique a sua ligação e tente novamente.",
+    "retry": "Tentar novamente"
   },
   "$meteo": {
     "weather": "Tempo",
