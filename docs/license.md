@@ -29,4 +29,4 @@ All datasets published by Meteostat include information on the original data pro
 
 If, for some reason, you're not able to determine the original data providers, consider providing attribution, such as:
 
-> Source: [Meteostat](https://meteostat.net) and its [data providers](https://dev.meteostat.net/providers)
+> Source: [Meteostat](https://meteostat.net) and its [data providers](https://meteostat.net/docs/providers)
