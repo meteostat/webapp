@@ -112,9 +112,17 @@ function onKey(e: KeyboardEvent) {
     display: flex;
     gap: 0.25rem;
     padding: 0.4rem 0.5rem 0;
+    // Scrolls sideways when the tabs don't fit; the border is an inset shadow so the active
+    // indicator can cover it without overflowing (which made the list scroll vertically)
     overflow-x: auto;
-    border-bottom: 1px solid var(--ms-border);
+    overflow-y: hidden;
+    scrollbar-width: none;
+    box-shadow: inset 0 -1px 0 var(--ms-border);
     background: var(--ms-surface);
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
     border-radius: var(--ms-radius-lg) var(--ms-radius-lg) 0 0;
   }
 
@@ -140,7 +148,7 @@ function onKey(e: KeyboardEvent) {
         content: '';
         position: absolute;
         right: 0.6rem;
-        bottom: -1px;
+        bottom: 0;
         left: 0.6rem;
         height: 2px;
         border-radius: 2px;
