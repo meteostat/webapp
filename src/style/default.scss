@@ -42,6 +42,9 @@
 /* Sticky section bar (docs, stations, places) */
 @import './subbar';
 
+/* KPI tiles (dashboard briefing, climate) */
+@import './kpi';
+
 /* Utilities */
 @import './utils';
 
@@ -221,5 +224,50 @@ section > .card {
 .list-group {
   .list-group-item {
     border-color: $gray-200;
+  }
+}
+
+/* Light buttons and dropdowns: outlined like the navbar buttons (toolbar, date range, climate) */
+.btn-light {
+  --bs-btn-color: var(--ms-text);
+  --bs-btn-bg: #fff;
+  --bs-btn-border-color: var(--ms-border);
+  --bs-btn-hover-color: var(--ms-ink);
+  --bs-btn-hover-bg: var(--ms-surface);
+  --bs-btn-hover-border-color: var(--ms-border-strong);
+  --bs-btn-active-color: var(--ms-ink);
+  --bs-btn-active-bg: var(--ms-surface-2);
+  --bs-btn-active-border-color: var(--ms-border-strong);
+  --bs-btn-disabled-color: var(--ms-subtle);
+  --bs-btn-disabled-bg: #fff;
+  --bs-btn-disabled-border-color: var(--ms-border);
+  --bs-btn-font-weight: 500;
+  --bs-btn-font-size: 0.9rem;
+  --bs-btn-border-radius: 10px;
+  --bs-btn-focus-box-shadow: 0 0 0 4px rgba(var(--ms-primary-rgb), 0.12);
+
+  svg {
+    color: var(--ms-subtle);
+  }
+}
+
+.dropdown-menu {
+  --bs-dropdown-border-color: var(--ms-border);
+  --bs-dropdown-border-radius: 12px;
+  --bs-dropdown-padding-x: 0.35rem;
+  --bs-dropdown-padding-y: 0.35rem;
+  --bs-dropdown-font-size: 0.9rem;
+  --bs-dropdown-link-color: var(--ms-text);
+  --bs-dropdown-link-hover-bg: var(--ms-surface-2);
+  --bs-dropdown-link-active-bg: rgba(var(--ms-primary-rgb), 0.1);
+  --bs-dropdown-link-active-color: #{$primary};
+  --bs-dropdown-divider-bg: var(--ms-border);
+  box-shadow:
+    0 12px 32px -8px rgba(15, 27, 45, 0.18),
+    0 4px 8px -4px rgba(15, 27, 45, 0.08);
+
+  .dropdown-item {
+    border-radius: 8px;
+    cursor: pointer;
   }
 }

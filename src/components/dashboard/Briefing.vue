@@ -1,5 +1,5 @@
 <template>
-  <div class="row gx-1 gy-1">
+  <div class="row g-2 g-md-3">
     <!-- Average Temperature -->
     <div class="col-6 col-md-3">
       <div class="card card-kpi" @click="scrollToElement('temp')">
@@ -233,63 +233,3 @@ export default defineComponent({
   }
 });
 </script>
-
-<style lang="scss">
-@import '~/style/variables';
-@import 'bootstrap/scss/functions';
-@import 'bootstrap/scss/variables';
-@import 'bootstrap/scss/mixins';
-
-.card-kpi {
-  display: flex;
-  flex-direction: row;
-  overflow: hidden;
-  padding: 0.5rem;
-  background: $light;
-  border: 0;
-  height: 100%;
-  cursor: pointer;
-
-  .card-body {
-    overflow: hidden;
-
-    h5 {
-      white-space: nowrap;
-      overflow: hidden;
-    }
-  }
-
-  .circle {
-    width: 10px;
-    height: 10px;
-    border-radius: 5px;
-    margin-right: 0.3rem;
-    flex-shrink: 0;
-
-    &-temp {
-      background-color: $red;
-    }
-    &-prcp {
-      background-color: $cyan-600;
-    }
-    &-wspd {
-      background-color: rgb(51, 122, 183);
-    }
-    &-pres {
-      background-color: $green-400;
-    }
-
-    &-gaps {
-      display: block;
-      height: 100%;
-      background: repeating-linear-gradient(45deg, transparent, transparent 1px, white 1px, white 2px);
-    }
-  }
-  .anomaly-negative {
-    color: $blue-700;
-  }
-  .anomaly-positive {
-    color: $red-700;
-  }
-}
-</style>
