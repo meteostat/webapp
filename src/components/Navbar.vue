@@ -1,20 +1,15 @@
 <template>
   <div>
     <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-light bg-white">
+    <nav class="navbar navbar-expand-lg main-navbar">
       <div class="container-fluid">
-        <router-link class="navbar-brand d-flex align-items-center p-0" :to="$lp('/')">
-          <img
-            src="/assets/images/logo.svg"
-            class="logo d-inline-block align-text-top"
-            width="36"
-            height="36"
-          />
-          <span class="d-none d-lg-inline-block mb-0 ms-2 h4">Meteostat</span>
+        <router-link class="navbar-brand" :to="$lp('/')">
+          <img src="/assets/images/logo.svg" class="logo" width="32" height="32" alt="">
+          <span class="wordmark d-none d-lg-inline">Meteostat</span>
         </router-link>
-        <div class="input-group search ms-lg-3">
-          <span class="input-group-text pe-1 border-0">
-            <div v-if="loadingResults" class="spinner-border spinner-border-sm" role="status" />
+        <div class="search ms-lg-3">
+          <span class="search-icon">
+            <span v-if="loadingResults" class="spinner-border spinner-border-sm" role="status" />
             <icon v-else icon="search" />
           </span>
           <input
@@ -22,15 +17,14 @@
             ref="search"
             v-model="term"
             type="text"
-            class="search-input form-control border-0"
+            class="search-input"
             :placeholder="t('$searchPlaceholder')"
+            :aria-label="t('$searchPlaceholder')"
             autocomplete="off"
             @input="debounce(search, 500, 'search')"
             @keyup.enter="search"
-          />
-          <span class="input-group-text d-none d-lg-flex border-0">
-            <img src="/assets/images/search-hotkey.svg" />
-          </span>
+          >
+          <kbd class="search-hotkey d-none d-lg-inline">/</kbd>
           <div v-if="results.places || results.stations" ref="results" class="search-results list-group">
             <div v-if="results.places" class="search-category list-group-item fw-bold">
               {{ t('places') }}
@@ -70,25 +64,33 @@
                 <small v-if="station.region" class="text-muted">, {{ station.region }}</small>
               </span>
               <span class="ms-auto text-nowrap">
-                <span v-if="!station.active" class="badge bg-secondary me-1">{{ t('archive') }}</span>
-                <code class="badge bg-light text-dark border ms-auto">
-                  {{ station.id }}
-                </code>
+                <code class="result-badge result-id">{{ station.id }}</code>
               </span>
             </router-link>
           </div>
         </div>
         <button
-          class="navbar-toggler ms-2 px-1 border-0"
+          class="navbar-toggler"
           type="button"
           data-bs-toggle="collapse"
           data-bs-target="#navbarNav"
           aria-controls="navbarNav"
           aria-expanded="false"
+          aria-label="Menu"
         >
-          <span class="navbar-toggler-icon" />
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
         </button>
-        <div id="navbarNav" ref="navbar-collapse" class="collapse navbar-collapse ms-3 mt-2 mt-lg-0">
+        <div id="navbarNav" ref="navbar-collapse" class="collapse navbar-collapse">
           <ul class="navbar-nav">
             <!-- The home route is the empty child of /:locale, so it would count as active on every app page -->
             <router-link class="nav-item" :to="$lp('/')" active-class="" exact-active-class="router-link-active">
@@ -101,27 +103,21 @@
               <span class="nav-link">{{ t('documentation') }}</span>
             </router-link>
           </ul>
-          <div class="d-flex ms-auto mt-2 mt-lg-0">
-            <router-link
-              :class="{
-                'btn-light': $route.name !== 'Donate',
-                'btn-danger': $route.name === 'Donate'
-              }"
-              class="btn me-2"
-              :to="$lp('/donate')"
-            >
-              <icon :icon="['fas', 'heart']" class="me-1" :class="{ 'text-danger': $route.name !== 'Donate' }" />
+          <div class="navbar-actions">
+            <router-link class="nav-button donate" :class="{ active: $route.name === 'Donate' }" :to="$lp('/donate')">
+              <icon :icon="['fas', 'heart']" />
               {{ t('donation') }}
             </router-link>
             <a
               v-if="!englishOnly"
-              class="btn btn-light"
+              class="nav-button"
+              role="button"
               data-bs-toggle="offcanvas"
               data-bs-target="#settingsSidebar"
               aria-controls="settingsSidebar"
               tabindex="0"
             >
-              <icon :icon="['fas', 'cog']" class="text-secondary me-1" />
+              <icon :icon="['fas', 'cog']" />
               {{ t('settings') }}
             </a>
           </div>
@@ -268,95 +264,369 @@ export default defineComponent({
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/mixins';
 
-.navbar {
-  border-bottom: 1px solid $gray-200;
+$navbar-height: 60px;
 
-  .search {
-    flex: 1;
-    max-width: 420px;
-    border-radius: 0.25rem;
+.main-navbar {
+  min-height: $navbar-height;
+  padding: 0;
+  border-bottom: 1px solid var(--ms-border);
+  background: #fff;
 
-    @include media-breakpoint-down(md) {
-      position: static;
+  > .container-fluid {
+    min-height: $navbar-height;
+    // The first row keeps its place when the mobile menu wraps below it
+    align-content: flex-start;
+
+    @include media-breakpoint-up(lg) {
+      align-items: stretch;
     }
+  }
+}
 
-    @include media-breakpoint-up(sm) {
-      min-width: 320px;
-    }
+/* Brand */
+.navbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: $navbar-height;
+  margin-right: 0;
+  padding: 0;
 
-    &:focus-within {
-      box-shadow: 0 0 0 0.25rem rgb(6 120 190 / 25%);
+  .wordmark {
+    color: var(--ms-ink);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+}
 
-      .input-group-text,
-      .form-control,
-      .form-control:focus {
-        background: $white;
-        box-shadow: none;
-      }
-    }
+/* Search */
+.search {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: center;
+  max-width: 420px;
+  height: 40px;
+  margin-left: 0.75rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  background: var(--ms-surface);
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
 
-    .input-group-text,
-    .form-control {
-      background: $gray-200;
+  @include media-breakpoint-down(lg) {
+    position: static;
+  }
 
-      @include media-breakpoint-down(lg) {
-        border-top-right-radius: 0.25rem !important;
-        border-bottom-right-radius: 0.25rem !important;
-      }
-    }
+  @include media-breakpoint-up(sm) {
+    min-width: 300px;
+  }
 
-    .search-results {
-      width: 100%;
-      position: absolute;
-      top: 42px;
-      left: 0;
-      z-index: 9999;
+  // Fixed width on desktop, so the links don't shift between pages with and without "Settings"
+  @include media-breakpoint-up(lg) {
+    flex: 0 0 340px;
+  }
 
-      @include media-breakpoint-down(md) {
-        top: 55px;
-        margin-left: 0 !important;
-        border-radius: 0 !important;
+  @include media-breakpoint-up(xl) {
+    flex-basis: 400px;
+  }
 
-        .list-group-item {
-          border-left: 0;
-          border-right: 0;
-        }
-      }
+  &:hover {
+    border-color: var(--ms-border-strong);
+  }
 
-      @include media-breakpoint-up(lg) {
-        border-radius: $border-radius-lg !important;
-      }
+  &:focus-within {
+    border-color: rgba(var(--ms-primary-rgb), 0.55);
+    background: #fff;
+    box-shadow: 0 0 0 4px rgba(var(--ms-primary-rgb), 0.12);
+  }
 
-      .search-category {
-        font-size: 75%;
-        text-transform: uppercase;
-        background: $light;
-      }
+  .search-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 38px;
+    color: var(--ms-subtle);
+    font-size: 0.9rem;
 
-      .search-result {
-        color: $dark;
-        width: 100%;
-        padding: 7px 10px;
-        display: flex;
-        align-items: center;
-
-        .country-flag {
-          width: 16px;
-        }
-      }
+    .spinner-border {
+      width: 0.9rem;
+      height: 0.9rem;
+      border-width: 0.15em;
     }
   }
 
-  .nav-item.router-link-active {
-    @include media-breakpoint-down(md) {
-      margin-left: calc(-1.7rem - 1px);
-      padding-left: calc(1.7rem - 2px);
-      border-left: 2px solid $primary;
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 0.75rem 0 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ms-ink);
+    font-size: 0.925rem;
+
+    &::placeholder {
+      color: var(--ms-subtle);
+    }
+  }
+
+  .search-hotkey {
+    margin-right: 0.5rem;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--ms-border);
+    border-radius: 5px;
+    background: #fff;
+    color: var(--ms-muted);
+    font-family: inherit;
+    font-size: 0.7rem;
+    box-shadow: none;
+  }
+
+  &:focus-within .search-hotkey {
+    display: none !important;
+  }
+}
+
+/* Search results */
+.search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 9999;
+  width: 100%;
+  overflow: hidden;
+  padding: 0.35rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 12px 32px -8px rgba(15, 27, 45, 0.18),
+    0 4px 8px -4px rgba(15, 27, 45, 0.08);
+
+  @include media-breakpoint-down(lg) {
+    top: $navbar-height - 4px;
+    left: 0.75rem;
+    width: calc(100% - 1.5rem);
+  }
+
+  .list-group-item {
+    border: 0;
+  }
+
+  .search-category {
+    padding: 0.6rem 0.65rem 0.3rem;
+    background: transparent;
+    color: var(--ms-subtle);
+    font-size: 0.7rem;
+    font-weight: 600 !important;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .search-result {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border-radius: 8px;
+    color: var(--ms-text);
+    font-size: 0.925rem;
+
+    &:hover,
+    &:focus {
+      background: var(--ms-surface-2);
+      color: var(--ms-ink);
+      outline: 0;
     }
 
-    @include media-breakpoint-up(lg) {
-      margin-bottom: calc(-0.5rem - 1px);
-      border-bottom: 2px solid $primary;
+    .country-flag {
+      flex-shrink: 0;
+      width: 18px;
+      height: 13.5px;
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px rgb(0 0 0 / 8%);
+      object-fit: cover;
+    }
+
+    small {
+      color: var(--ms-subtle) !important;
+    }
+  }
+
+  .result-badge {
+    display: inline-block;
+    padding: 0.15rem 0.4rem;
+    border-radius: 5px;
+    background: var(--ms-surface-2);
+    color: var(--ms-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    vertical-align: middle;
+  }
+
+  .result-id {
+    border: 1px solid var(--ms-border);
+    background: #fff;
+    color: var(--ms-text);
+    font-family: var(--ms-mono);
+    font-weight: 500;
+  }
+}
+
+/* Mobile menu toggle */
+.navbar-toggler {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: 0.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ms-text);
+
+  &:hover {
+    background: var(--ms-surface-2);
+  }
+
+  &:focus {
+    box-shadow: none;
+  }
+}
+
+/* Links */
+.navbar-collapse {
+  @include media-breakpoint-up(lg) {
+    align-items: stretch;
+    margin-left: 1.25rem;
+  }
+
+  @include media-breakpoint-down(lg) {
+    margin: 0 -0.75rem;
+    padding: 0.5rem 0.75rem 1rem;
+    border-top: 1px solid var(--ms-border);
+  }
+}
+
+.navbar-nav {
+  gap: 0.25rem;
+
+  .nav-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    text-decoration: none;
+  }
+
+  .nav-link {
+    padding: 0.5rem 0.7rem;
+    color: var(--ms-muted);
+    font-size: 0.925rem;
+    font-weight: 500;
+    transition: color 0.15s;
+  }
+
+  .nav-item:hover .nav-link {
+    color: var(--ms-ink);
+  }
+
+  .nav-item.router-link-active .nav-link {
+    color: $primary;
+  }
+
+  // Active underline on the navbar's bottom edge (same as the section bars)
+  @include media-breakpoint-up(lg) {
+    .nav-item.router-link-active::after {
+      content: '';
+      position: absolute;
+      right: 0.7rem;
+      bottom: -1px;
+      left: 0.7rem;
+      height: 2px;
+      border-radius: 2px;
+      background: $primary;
+    }
+  }
+
+  @include media-breakpoint-down(lg) {
+    gap: 0;
+
+    .nav-link {
+      padding: 0.6rem 0.25rem;
+    }
+  }
+}
+
+/* Donate & settings */
+.navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+
+  @include media-breakpoint-down(lg) {
+    margin-top: 0.5rem;
+
+    .nav-button {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+}
+
+.nav-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 38px;
+  padding: 0 0.9rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ms-text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+
+  svg {
+    color: var(--ms-subtle);
+    transition: color 0.15s;
+  }
+
+  &:hover {
+    border-color: var(--ms-border-strong);
+    background: var(--ms-surface);
+    color: var(--ms-ink);
+  }
+
+  &.donate svg {
+    color: $danger;
+  }
+
+  &.donate:hover {
+    border-color: rgba($danger, 0.35);
+    background: rgba($danger, 0.05);
+  }
+
+  &.donate.active {
+    border-color: $danger;
+    background: $danger;
+    color: #fff;
+
+    svg {
+      color: #fff;
     }
   }
 }
