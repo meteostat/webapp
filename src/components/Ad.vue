@@ -8,7 +8,7 @@
   />
 </template>
 
-<script>
+<script lang="ts">
 import { defineComponent } from 'vue';
 import { useSettingsStore } from '~/stores/settings';
 
@@ -16,7 +16,10 @@ export default defineComponent({
   name: 'Ad',
 
   props: {
-    slotId: String
+    slotId: {
+      type: String,
+      required: true
+    }
   },
 
   setup() {
@@ -26,13 +29,10 @@ export default defineComponent({
   },
 
   mounted() {
-    window.adsbygoogle = window.adsbygoogle || [];
-    if (this.settings.personalizedAds === true) {
-      window.adsbygoogle.requestNonPersonalizedAds = 0;
-    } else {
-      window.adsbygoogle.requestNonPersonalizedAds = 1;
-    }
-    window.adsbygoogle.push({});
+    const w = window as any;
+    w.adsbygoogle = w.adsbygoogle || [];
+    w.adsbygoogle.requestNonPersonalizedAds = this.settings.personalizedAds === true ? 0 : 1;
+    w.adsbygoogle.push({});
   }
 });
 </script>
