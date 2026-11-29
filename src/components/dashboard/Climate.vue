@@ -54,6 +54,31 @@
         </div>
       </div>
     </div>
+    <!-- Climate summary of the selected period -->
+    <div class="row g-2 g-md-3 mt-1">
+      <div v-for="kpi in kpis" :key="kpi.id" class="col-6 col-md-3">
+        <div
+          class="card card-kpi"
+          :class="{ 'card-kpi-empty': kpi.value === null }"
+          :role="kpi.value === null ? undefined : 'button'"
+          @click="kpi.value !== null && setParameter(kpi.chart)"
+        >
+          <div class="card-body">
+            <h5 class="card-title d-flex align-items-center mb-1">
+              <template v-if="kpi.value !== null">
+                {{ kpi.value }}
+                <small class="text-muted fw-light ms-1">{{ kpi.unit }}</small>
+              </template>
+              <span v-else class="text-muted">{{ t('$phrases.noData') }}</span>
+            </h5>
+            <div class="d-flex align-items-center">
+              <span v-if="kpi.value !== null" class="circle" :class="`circle-${kpi.color}`" />
+              <small class="card-text text-muted text-truncate" :title="kpi.label">{{ kpi.label }}</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="mt-4">
       <Chart
         ref="chart"
@@ -82,6 +107,16 @@ import { ChartDefinitionInterface } from '~/utils/interfaces';
 import { tsTooltips } from '~/components/charts/timeseries.config';
 import Chart from '../charts/Chart.vue';
 import DataMixin from '../Data.mixin';
+
+/** A climate summary tile; value is null when a parameter lacks data for some months */
+interface ClimateKPI {
+  id: string;
+  chart: string;
+  color: string;
+  value: string | null;
+  unit: string;
+  label: string;
+}
 
 export default defineComponent({
   name: 'Climate',
@@ -180,23 +215,62 @@ export default defineComponent({
       return data;
     },
 
-    tavgKPI(): string | null {
-      const tavg = this.fetchValues('tavg').filter((t: any) => t !== null);
-      if (tavg.length > 0) {
-        const sum = tavg.reduce((a: any, b: any) => Number(a) + Number(b), 0);
-        const avg = Number(sum) / tavg.length;
-        return avg.toFixed(1);
-      }
-      return null;
-    },
+    /**
+     * Climate summary of the selected period: annual mean temperature, precipitation,
+     * mean wind speed and sunshine hours. A value is null ("No data") unless all
+     * 12 months have data.
+     */
+    kpis(): Array<ClimateKPI> {
+      const months = (this.data || [])
+        .map((record: any, index: number) => record && { ...record, month: record.month ?? index + 1 })
+        .filter(Boolean);
+      // Values of a parameter, or null unless all 12 months have data
+      const year = (param: string): Array<number> | null => {
+        const values = months.map((m: any) => m[param]).filter((v: any) => v !== null && v !== undefined);
+        return values.length === 12 ? values.map(Number) : null;
+      };
+      const sum = (values: Array<number>) => values.reduce((total, v) => total + v, 0);
+      const tavg = year('tavg');
+      const prcp = year('prcp');
+      const wspd = year('wspd');
+      const tsun = year('tsun');
 
-    prcpKPI(): null | string {
-      const prcp = this.fetchValues('prcp').filter((p: any) => p !== null);
-      if (prcp.length > 0) {
-        const sum = prcp.reduce((a: any, b: any) => Number(a) + Number(b), 0);
-        return Number(sum).toFixed(1);
-      }
-      return null;
+      return [
+        {
+          id: 'tavg',
+          chart: 'temp',
+          color: 'temp',
+          value: tavg && (sum(tavg) / 12).toFixed(1),
+          unit: this.settings.units.temp,
+          label: this.t('annualTemp')
+        },
+        {
+          id: 'prcp',
+          chart: 'prcp',
+          color: 'prcp',
+          // Whole millimetres, one decimal in inches
+          value: prcp && sum(prcp).toFixed(this.settings.imperial ? 1 : 0),
+          unit: this.settings.units.prcp,
+          label: this.t('annualPrcp')
+        },
+        {
+          id: 'wspd',
+          chart: 'wspd',
+          color: 'wspd',
+          value: wspd && (sum(wspd) / 12).toFixed(1),
+          unit: this.settings.units.wspd,
+          label: this.t('annualWspd')
+        },
+        {
+          id: 'tsun',
+          chart: 'tsun',
+          color: 'tsun',
+          // Sunshine is recorded in minutes per month
+          value: tsun && Math.round(sum(tsun) / 60).toLocaleString(this.$locale),
+          unit: 'h',
+          label: this.t('annualTsun')
+        }
+      ];
     },
 
     /**
@@ -443,7 +517,11 @@ export default defineComponent({
       "NOV",
       "DEC"
     ],
-    "$noClimateData": "Climate data isn't available for this weather station. Please try a different one."
+    "$noClimateData": "Climate data isn't available for this weather station. Please try a different one.",
+    "annualTemp": "Annual Temperature",
+    "annualPrcp": "Annual Precipitation",
+    "annualWspd": "Annual Wind Speed",
+    "annualTsun": "Annual Sunshine"
   },
   "de": {
     "latest": "Aktuellste",
@@ -462,7 +540,11 @@ export default defineComponent({
       "NOV",
       "DEZ"
     ],
-    "$noClimateData": "Für diese Wetterstation sind keine Klimadaten verfügbar. Bitte versuchen Sie es mit einer anderen Station."
+    "$noClimateData": "Für diese Wetterstation sind keine Klimadaten verfügbar. Bitte versuchen Sie es mit einer anderen Station.",
+    "annualTemp": "Jahresmittel",
+    "annualPrcp": "Jahresniederschlag",
+    "annualWspd": "Mittlere Windgeschw.",
+    "annualTsun": "Sonnenstunden/Jahr"
   },
   "it": {
     "latest": "Più recente",
@@ -481,7 +563,11 @@ export default defineComponent({
       "NOV",
       "DIC"
     ],
-    "$noClimateData": "I dati climatici non sono disponibili per questa stazione meteo. Prova con un'altra stazione."
+    "$noClimateData": "I dati climatici non sono disponibili per questa stazione meteo. Prova con un'altra stazione.",
+    "annualTemp": "Temperatura annua",
+    "annualPrcp": "Precipitazioni annue",
+    "annualWspd": "Vento medio annuo",
+    "annualTsun": "Sole annuo"
   },
   "es": {
     "latest": "Más reciente",
@@ -500,7 +586,11 @@ export default defineComponent({
       "NOV",
       "DIC"
     ],
-    "$noClimateData": "No hay datos climáticos disponibles para esta estación meteorológica. Prueba con otra."
+    "$noClimateData": "No hay datos climáticos disponibles para esta estación meteorológica. Prueba con otra.",
+    "annualTemp": "Temperatura anual",
+    "annualPrcp": "Precipitación anual",
+    "annualWspd": "Viento medio anual",
+    "annualTsun": "Sol anual"
   },
   "nl": {
     "latest": "Meest recent",
@@ -519,7 +609,11 @@ export default defineComponent({
       "NOV",
       "DEC"
     ],
-    "$noClimateData": "Er zijn geen klimaatgegevens beschikbaar voor dit weerstation. Probeer het opnieuw met een ander station."
+    "$noClimateData": "Er zijn geen klimaatgegevens beschikbaar voor dit weerstation. Probeer het opnieuw met een ander station.",
+    "annualTemp": "Jaartemperatuur",
+    "annualPrcp": "Jaarneerslag",
+    "annualWspd": "Gem. windsnelheid",
+    "annualTsun": "Zonuren per jaar"
   },
   "fr": {
     "latest": "Plus récente",
@@ -538,7 +632,11 @@ export default defineComponent({
       "NOV",
       "DÉC"
     ],
-    "$noClimateData": "Aucune donnée climatique n'est disponible pour cette station météo. Veuillez essayer avec une autre station."
+    "$noClimateData": "Aucune donnée climatique n'est disponible pour cette station météo. Veuillez essayer avec une autre station.",
+    "annualTemp": "Température annuelle",
+    "annualPrcp": "Précipitations/an",
+    "annualWspd": "Vent moyen annuel",
+    "annualTsun": "Ensoleillement/an"
   },
   "pt": {
     "latest": "Mais recente",
@@ -557,7 +655,11 @@ export default defineComponent({
       "NOV",
       "DEZ"
     ],
-    "$noClimateData": "Não existem dados climáticos disponíveis para esta estação meteorológica. Experimente outra estação."
+    "$noClimateData": "Não existem dados climáticos disponíveis para esta estação meteorológica. Experimente outra estação.",
+    "annualTemp": "Temperatura anual",
+    "annualPrcp": "Precipitação anual",
+    "annualWspd": "Vento médio anual",
+    "annualTsun": "Sol anual"
   },
   "ru": {
     "latest": "Последний",
@@ -576,7 +678,11 @@ export default defineComponent({
       "НОЯ",
       "ДЕК"
     ],
-    "$noClimateData": "Для этой метеостанции нет климатических данных. Пожалуйста, выберите другую."
+    "$noClimateData": "Для этой метеостанции нет климатических данных. Пожалуйста, выберите другую.",
+    "annualTemp": "Средняя за год",
+    "annualPrcp": "Осадки за год",
+    "annualWspd": "Средний ветер",
+    "annualTsun": "Солнце за год"
   }
 }
 </i18n>
