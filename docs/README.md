@@ -39,6 +39,7 @@ The sections (tabs in the docs bar) and their order are defined in `sidebars.ts`
 | Admonition | `:::tip` … `:::` (also `info`, `note`, `important`, `warning`, `caution`, `danger`). Custom title: `:::tip[Performance Tip]` |
 | Tabs | `::::::tabs`, then one `:::::tab{label="Hourly" value="hourly" default}` … `:::::` per tab, then `::::::` |
 | Cards for the current section | `::doc-cards` |
+| Interface cards (Python, CLI, Datasets, API, …; landing page) | `::interface-cards` |
 | Changelog (entries in `./_changelog/YYYY-MM-DD-slug.md`) | `::changelog{id="bulk"}` (also publishes RSS/Atom feeds) |
 | Parameters / providers tables | `::parameters-table`, `::providers-table` (data in `_data/*.json`) |
 | Heading anchor | `## 🔌 Access {#access}` |

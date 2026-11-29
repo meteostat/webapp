@@ -4,6 +4,7 @@
  *   :::tip[Title] … :::                      admonitions (tip, info, note, warning, danger, caution, important)
  *   ::::::tabs  :::::tab{label value default} … ::::: ::::::
  *   ::doc-cards / ::doc-cards{skip-current}
+ *   ::interface-cards                        the ways to access Meteostat (docs landing page)
  *   ::changelog{id="bulk"}
  *   ::parameters-table / ::providers-table
  *
@@ -14,6 +15,7 @@ import type { Root, Paragraph, PhrasingContent, RootContent } from 'mdast';
 import type { ContainerDirective, LeafDirective, TextDirective } from 'mdast-util-directive';
 import { visit, SKIP } from 'unist-util-visit';
 import type { RenderContext } from '../markdown.ts';
+import { interfaceCardsHtml } from '../html.ts';
 
 const ADMONITIONS: Record<string, string> = {
   tip: 'Tip',
@@ -110,6 +112,9 @@ export default function remarkDirectives(ctx: RenderContext) {
         switch (node.name) {
           case 'doc-cards':
             html = ctx.docCards?.(ctx.file, 'skip-current' in attrs);
+            break;
+          case 'interface-cards':
+            html = interfaceCardsHtml();
             break;
           case 'changelog':
             html = ctx.changelog?.(attrs.id, ctx.file);

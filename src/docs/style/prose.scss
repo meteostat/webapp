@@ -489,8 +489,9 @@
     height: 2.25rem;
     flex: none;
     border-radius: 9px;
-    background: rgba(var(--ms-primary-rgb), 0.08);
-    color: var(--ms-primary);
+    // --tint: per-card colour (::interface-cards)
+    background: color-mix(in srgb, var(--tint, var(--ms-primary)) 9%, transparent);
+    color: var(--tint, var(--ms-primary));
   }
 
   .doc-card-body {
