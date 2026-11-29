@@ -8,17 +8,20 @@
       </button>
       <!-- Sections, highlighted by the scrollspy -->
       <div ref="tabs" class="subbar-tabs location-bar-tabs">
-        <a
-          v-for="item in items"
-          :key="item.id"
-          class="subbar-tab"
-          :class="{ 'location-bar-end': ['details', 'climate'].includes(item.id) }"
-          :href="`#${item.id}`"
-          @click="scrollTo(item.id, $event)"
-        >
-          {{ item.title }}
-        </a>
+        <template v-for="(item, index) in items" :key="item.id">
+          <!-- Chart sections | climate -->
+          <span
+            v-if="dividerBefore(Number(index))"
+            class="location-bar-divider"
+            aria-hidden="true"
+          />
+          <a class="subbar-tab" :href="`#${item.id}`" @click="scrollTo(item.id, $event)">
+            {{ item.title }}
+          </a>
+        </template>
       </div>
+      <!-- Actions of the page (date range), rendered here by the dashboard -->
+      <div id="location-bar-actions" class="location-bar-actions" />
     </div>
   </nav>
 </template>
@@ -69,7 +72,13 @@ export default defineComponent({
   },
 
   methods: {
-    scrollTo(id: string, event?: Event): void {
+    /** Divider between the chart sections and climate (chart view only) */
+    dividerBefore(index: number): boolean {
+      const items = this.items as Array<{ id: string }>;
+      return items[index]?.id === 'climate' && index > 0 && items[index - 1].id !== 'details';
+    },
+
+        scrollTo(id: string, event?: Event): void {
       event?.preventDefault();
       scrollToElement(id);
     },
@@ -209,15 +218,32 @@ export default defineComponent({
     }
   }
 
-  @include media-breakpoint-up(lg) {
-    // Details and climate sit at the right end
-    .location-bar-end {
-      margin-left: auto;
+  &-actions {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
 
-      ~ .location-bar-end {
-        margin-left: 0;
-      }
+    &:empty {
+      display: none;
     }
+
+    // Compact to fit the bar (same height as the docs search)
+    :deep(.btn) {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 0.75rem;
+      font-size: 0.85rem;
+    }
+  }
+
+  &-divider {
+    flex-shrink: 0;
+    align-self: center;
+    width: 1px;
+    height: 18px;
+    margin: 0 0.35rem;
+    background: var(--ms-border-strong);
   }
 }
 </style>

@@ -8,7 +8,13 @@
       <Ad slot-id="3216865845" />
     </div>
 
-    <div id="sections" class="mt-3">
+    <!-- Table view -->
+    <Section v-if="view === 'table'" id="details" :title="t('details')">
+      <Table :data="data" />
+    </Section>
+
+    <!-- Chart view -->
+    <div v-else id="sections" class="mt-3">
       <!-- Temperature Chart -->
       <Section v-if="anyColData('temp')" id="temp" :title="t('$meteo.temp')">
         <Chart type="line" :data="tempChart.data" :options="tempChart.options" />
@@ -42,7 +48,7 @@
   </template>
 
   <!-- Update Time -->
-  <div v-if="meta.generated" class="mt-3 text-muted text-end">
+  <div v-if="meta.generated" class="dash-updated">
     {{ t('updated') }}: {{ format(parseISO(meta.generated), t('dateTimeFormat')) }} UTC
   </div>
 
@@ -53,12 +59,6 @@
     </div>
   </div>
 
-  <!-- Details Table -->
-  <div id="details-modal" class="modal fade" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-details">
-      <Table v-if="loadDetails" :data="data" />
-    </div>
-  </div>
 </template>
 
 <script lang="ts">
@@ -133,9 +133,9 @@ export default defineComponent({
       type: Boolean,
       default: false
     },
-    loadDetails: {
-      type: Boolean,
-      default: false
+    view: {
+      type: String,
+      default: 'charts'
     }
   },
 
@@ -459,9 +459,3 @@ export default defineComponent({
   }
 });
 </script>
-
-<style lang="scss" scoped>
-.modal-dialog-details {
-  max-width: 960px;
-}
-</style>

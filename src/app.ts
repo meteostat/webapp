@@ -36,6 +36,7 @@ import {
   faCircle,
   faQuestionCircle,
   faTable,
+  faChartLine,
   faCopy,
   faCheck,
   faPlus
@@ -83,6 +84,7 @@ library.add(
   faCircle,
   faQuestionCircle,
   faTable,
+  faChartLine,
   faCopy,
   faCheck,
   faPlus,
