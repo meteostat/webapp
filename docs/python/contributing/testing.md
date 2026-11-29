@@ -10,7 +10,7 @@ The Meteostat Python library uses [Pytest](https://docs.pytest.org/en/stable/) a
 
 ## Test Types
 
-The test suite is organized into two main types of tests:
+The test suite is organized into four types of tests:
 
 - **Unit Tests**: These tests focus on individual components or functions of the library, ensuring that each part works as expected in isolation. Unit tests are located in the `tests/unit/` directory.
 - **Integration Tests**: These tests verify that different components of the library work together correctly. Integration tests are located in the `tests/integration/` directory.
