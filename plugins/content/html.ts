@@ -69,6 +69,13 @@ export const ICONS = {
 /** The ways to access Meteostat data, for the docs landing page */
 const INTERFACES = [
   {
+    title: 'JSON API',
+    text: 'Request station and point data over HTTP, incl. an MCP server.',
+    route: '/docs/api',
+    tint: '#c2410c',
+    icon: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/>'
+  },
+  {
     title: 'Python Library',
     text: 'Fetch, interpolate and analyse time series with Pandas.',
     route: '/docs/python',
@@ -88,27 +95,6 @@ const INTERFACES = [
     route: '/docs/data',
     tint: '#7c4dcc',
     icon: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'
-  },
-  {
-    title: 'JSON API',
-    text: 'Request station and point data over HTTP, incl. an MCP server.',
-    route: '/docs/api',
-    tint: '#c2410c',
-    icon: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/>'
-  },
-  {
-    title: 'Examples',
-    text: 'Complete guides, from provider-specific downloads to animated maps.',
-    route: '/docs/examples',
-    tint: '#b26a00',
-    icon: '<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'
-  },
-  {
-    title: 'AI & Agents',
-    text: 'Use Meteostat from AI agents via the CLI skill, MCP or Context7.',
-    route: '/docs/ai',
-    tint: '#0e7490',
-    icon: '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 10h4v4h-4z"/>'
   }
 ];
 
