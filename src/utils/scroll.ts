@@ -1,3 +1,4 @@
+import { safeDecode } from './url';
 import type { RouterScrollBehavior } from 'vue-router';
 
 /** Space kept free above anchor targets (sticky docs bar) */
@@ -24,7 +25,7 @@ export const scrollBehavior: RouterScrollBehavior = async (to, from, saved) => {
   if (to.path !== from.path && /^\/docs(\/|$)/.test(to.path) && (saved || to.hash)) await contentReady();
   if (saved) return saved;
   if (to.hash) {
-    const el = document.getElementById(decodeURIComponent(to.hash.slice(1)));
+    const el = document.getElementById(safeDecode(to.hash.slice(1)));
     if (el) return { el, top: SCROLL_OFFSET, behavior: to.path === from.path ? 'smooth' : 'auto' };
   }
   return { top: 0 };

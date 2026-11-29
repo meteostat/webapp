@@ -1,4 +1,5 @@
 import type { PageModule } from '@content/types.ts';
+import { safeDecode } from '~/utils/url';
 
 /** One lazy chunk per Markdown page (PLAN.md §7.3) */
 const docs = import.meta.glob<PageModule>(['/docs/**/*.md', '!/docs/**/_*/**', '!/docs/README.md'], {
@@ -25,7 +26,7 @@ export async function loadPage(file: string): Promise<PageModule> {
 
 /** Load the Markdown chunk behind a docs URL, if any */
 export async function preloadContent(path: string): Promise<void> {
-  const clean = decodeURIComponent(path).replace(/\/+$/, '');
+  const clean = safeDecode(path).replace(/\/+$/, '');
   if (clean === '/docs' || clean.startsWith('/docs/')) {
     const { default: manifest } = await import('virtual:content/docs');
     const doc = manifest.docs[clean];

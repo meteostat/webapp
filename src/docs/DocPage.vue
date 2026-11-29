@@ -67,6 +67,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { safeDecode } from '~/utils/url';
 import manifest from 'virtual:content/docs';
 import type { PageModule } from '@content/types.ts';
 import { cachedPage, loadPage } from './pages';
@@ -80,7 +81,7 @@ import CarbonAd from './components/CarbonAd.vue';
 import DocsNotFound from './DocsNotFound.vue';
 
 const route = useRoute();
-const path = computed(() => decodeURIComponent(route.path).replace(/\/+$/, ''));
+const path = computed(() => safeDecode(route.path).replace(/\/+$/, ''));
 const meta = computed(() => manifest.docs[path.value]);
 // Preloaded pages (SSG render, hydration, revisits) are available synchronously
 const page = ref<PageModule | null>(meta.value ? cachedPage(meta.value.file) : null);
