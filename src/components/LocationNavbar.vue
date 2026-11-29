@@ -221,6 +221,7 @@ export default defineComponent({
   &-actions {
     display: flex;
     flex-shrink: 0;
+    gap: 0.5rem;
     align-items: center;
 
     &:empty {
@@ -228,12 +229,18 @@ export default defineComponent({
     }
 
     // Compact to fit the bar (same height as the docs search)
-    :deep(.btn) {
+    :deep(.btn),
+    :deep(.station-selector-btn) {
       display: inline-flex;
       align-items: center;
       height: 36px;
       padding: 0 0.75rem;
       font-size: 0.85rem;
+    }
+
+    // Place pages: the station picker comes first, whatever order the parts are rendered in
+    :deep(.location-bar-station) {
+      order: -1;
     }
   }
 

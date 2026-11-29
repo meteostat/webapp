@@ -18,41 +18,28 @@
             :key="selectedStation.id"
             @loaded="updateNavbarItems()"
           >
+            <!-- Phones: the sub-navbar is full, so the picker stays in the toolbar -->
             <template v-slot:toolbarButtons>
-              <!-- Station Selector -->
-              <div class="dropdown">
-                <button
-                  class="btn btn-light d-flex align-items-center station-selector-btn"
-                  type="button"
-                  data-bs-toggle="dropdown"
-                  aria-expanded="false"
-                >
-                  <icon :icon="['fas', 'map-marker-alt']" />
-                  <span class="station-selector-name d-none d-md-inline text-truncate ms-2">
-                    {{ selectedStation?.name }}
-                  </span>
-                </button>
-                <ul class="dropdown-menu station-selector-list">
-                  <li v-for="s in nearbyStations" :key="s.id">
-                    <a
-                      class="dropdown-item d-flex align-items-center"
-                      :class="{ active: s.id === selectedStation?.id }"
-                      @click="changeStation(s)"
-                    >
-                      <span
-                        class="d-inline-block text-truncate me-3"
-                        :class="{ 'text-muted': !s.active && s.id !== selectedStation?.id }"
-                        >{{ s?.name }}</span
-                      >
-                      <span class="station-selector-distance ms-auto"
-                        >{{ Math.round(s.distance / 1000) }} km</span
-                      >
-                    </a>
-                  </li>
-                </ul>
-              </div>
+              <StationSelector
+                class="d-md-none"
+                :place="meta.name"
+              :stations="nearbyStations"
+                :selected="selectedStation"
+                @change="changeStation"
+              />
             </template>
           </Dashboard>
+          <!-- Station picker in the sub-navbar (md and up), left of the date range -->
+          <Teleport v-if="selectedStation" defer to="#location-bar-actions">
+            <StationSelector
+              class="location-bar-station d-none d-md-block"
+              :place="meta.name"
+              :stations="nearbyStations"
+              :selected="selectedStation"
+              align-end
+              @change="changeStation"
+            />
+          </Teleport>
           <!-- Nearby stations failed: no station to show -->
           <LoadError v-else-if="stationsError" @retry="retryStations" />
         </div>
@@ -82,6 +69,7 @@ import Meta from '../components/panels/Meta.vue';
 import AdStickyTop from '~/components/AdStickyTop.vue';
 import NotFound from '~/views/NotFound.vue';
 import LoadError from '~/components/alerts/LoadError.vue';
+import StationSelector from '~/components/StationSelector.vue';
 import { fetchJson, ApiError } from '~/utils/api';
 
 /**
@@ -94,6 +82,7 @@ export default defineComponent({
 
   components: {
     LoadError,
+    StationSelector,
     Navbar,
     Meta,
     Dashboard,
@@ -216,57 +205,3 @@ export default defineComponent({
   }
 });
 </script>
-
-<style lang="scss" scoped>
-@import 'bootstrap/scss/functions';
-@import 'bootstrap/scss/variables';
-@import 'bootstrap/scss/mixins';
-
-.station-selector-list {
-  width: auto;
-  min-width: 260px;
-  max-width: min(320px, 90vw);
-}
-
-// Same height as the other toolbar buttons, also when only the icon shows
-.station-selector-btn {
-  height: 38px;
-}
-
-.station-selector-distance {
-  flex-shrink: 0;
-  padding: 0.15rem 0.4rem;
-  border-radius: 5px;
-  background: var(--ms-surface-2);
-  color: var(--ms-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.dropdown-item.active .station-selector-distance {
-  background: rgba(var(--ms-primary-rgb), 0.12);
-  color: inherit;
-}
-
-.station-selector-name {
-  display: inline-block;
-  max-width: 120px;
-
-  @media (max-width: 342px) {
-    max-width: 98px;
-  }
-
-  @include media-breakpoint-up(sm) {
-    max-width: 200px;
-  }
-}
-
-@include media-breakpoint-up(md) {
-  .station-selector-btn {
-    white-space: nowrap;
-    // Generate the caret automatically
-    @include caret();
-  }
-}
-</style>
