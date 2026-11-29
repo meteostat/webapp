@@ -1,11 +1,19 @@
 ---
-title: Overview
+title: Documentation
+sidebar_label: Overview
 sidebar_position: 1
+slug: /
 ---
 
-# Introduction
+# Documentation
 
 Meteostat is a leading provider of open weather and climate data. Access long-term time series from thousands of weather stations and integrate Meteostat data into products, applications, and workflows. With an open-data policy, Meteostat is well suited for research, education, and commercial projects.
+
+## Choose your Interface
+
+Every interface is built on the same open datasets. Pick the one that fits your workflow.
+
+::interface-cards
 
 ## Our Services
 

@@ -53,7 +53,7 @@ export function blogRedirect(rest: string): string {
 
 /** VuePress-era docs (before Docusaurus) → current docs paths (without /docs prefix) */
 const LEGACY_PATHS: Record<string, string> = {
-  '/guide': '/overview',
+  '/guide': '',
   '/sources': '/providers',
   '/bulk': '/data/bulk',
   '/bulk/hourly': '/data/bulk/hourly',
@@ -86,6 +86,12 @@ const LEGACY_PREFIXES: [string, string][] = [
   ['/python/api/timeseries/', '/python/api/meteostat.TimeSeries']
 ];
 
+/** Docs pages that moved within /docs (paths without the /docs prefix) */
+const MOVED_DOCS: Record<string, string> = {
+  // The overview became the docs landing page
+  '/overview': ''
+};
+
 /** Files that moved under /docs */
 const FILES = new Set(['/parameters.json', '/providers.json', '/context7.json', '/llms.txt']);
 
@@ -104,7 +110,8 @@ export function devSiteRedirect(pathname: string): string {
   // Docusaurus tag pages only listed cookbook recipes
   if (p === '/tags' || p.startsWith('/tags/')) return '/docs/examples';
   if (COOKBOOK_REDIRECTS[p]) return COOKBOOK_REDIRECTS[p];
-  if (LEGACY_PATHS[p]) p = LEGACY_PATHS[p];
+  if (LEGACY_PATHS[p] !== undefined) p = LEGACY_PATHS[p];
+  else if (MOVED_DOCS[p] !== undefined) p = MOVED_DOCS[p];
   else {
     const prefix = LEGACY_PREFIXES.find(([from]) => p.startsWith(from));
     if (prefix) p = prefix[1];
@@ -112,9 +119,11 @@ export function devSiteRedirect(pathname: string): string {
   return `/docs${p}`;
 }
 
-/** /docs/cookbook… (old docs paths under the new prefix) → examples */
-export function docsCookbookRedirect(pathname: string): string | undefined {
+/** Old paths under /docs: moved pages, and the cookbook → examples */
+export function docsRedirect(pathname: string): string | undefined {
   const p = pathname.replace(/\/+$/, '');
+  const moved = MOVED_DOCS[p.slice('/docs'.length)];
+  if (p.startsWith('/docs/') && moved !== undefined) return `/docs${moved}`;
   if (!p.startsWith('/docs/cookbook')) return undefined;
   return COOKBOOK_REDIRECTS[p.slice('/docs'.length)] ?? '/docs/examples';
 }

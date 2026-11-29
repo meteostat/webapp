@@ -296,7 +296,7 @@ export default function contentPlugin(options: ContentOptions = {}): Plugin {
         if ((req.url ?? '').includes('?') || req.headers['sec-fetch-dest'] === 'script') return next();
         const url = decodeURI(req.url ?? '');
         const type = fileTypes[path.extname(url)];
-        if (!type || !(url.startsWith('/docs/') || url === '/llms.txt')) return next();
+        if (!type || !(url.startsWith('/docs/') || url === '/docs.md' || url === '/llms.txt')) return next();
         const c = await content!;
         let files = emitted.get(c);
         if (!files) {

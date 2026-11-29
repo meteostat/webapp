@@ -22,7 +22,7 @@ const fileOf = (path: string) => `${path.slice(1)}.html`;
 
 /** Every pre-rendered page, including the 404 page the edge worker serves for unknown paths */
 export function routes(): SsgRoute[] {
-  const paths = ['/docs', ...Object.keys(docs.docs)];
+  const paths = Object.keys(docs.docs);
   return [
     ...paths.map((path) => ({ path, file: fileOf(path) })),
     // Underscore paths never collide with content (the worker answers /…/_* with 404)

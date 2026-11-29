@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildContent, type Content } from './index.ts';
 import { renderMarkdown, type RenderContext } from './markdown.ts';
 import { AssetRegistry } from './assets.ts';
-import { devSiteRedirect, blogRedirect, COOKBOOK_REDIRECTS, BLOG_REDIRECTS } from '../../src/seo/redirects.ts';
+import { devSiteRedirect, docsRedirect, blogRedirect, COOKBOOK_REDIRECTS, BLOG_REDIRECTS } from '../../src/seo/redirects.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const fixture = (name: string) => fs.readFileSync(path.join(import.meta.dirname, '__fixtures__', name), 'utf8');
@@ -88,6 +88,8 @@ describe('legacy URLs', () => {
     expect(devSiteRedirect('/tags/datasets')).toBe('/docs/examples');
     expect(devSiteRedirect('/cookbook/python/location-input')).toBe('/docs/python/timeseries#location-input');
     expect(devSiteRedirect('/changelog/bulk/rss.xml')).toBe('/docs/changelog/bulk/rss.xml');
+    expect(devSiteRedirect('/overview')).toBe('/docs');
+    expect(devSiteRedirect('/guide/')).toBe('/docs');
   });
 
   it('maps VuePress-era paths to existing docs', () => {
@@ -106,13 +108,23 @@ describe('legacy URLs', () => {
   });
 });
 
+describe('moved docs pages', () => {
+  it('redirects the former overview page to the docs landing page', () => {
+    expect(docsRedirect('/docs/overview')).toBe('/docs');
+    expect(docsRedirect('/docs/overview/')).toBe('/docs');
+    expect(docsRedirect('/docs/cookbook/python')).toBe('/docs/examples');
+    expect(docsRedirect('/docs')).toBeUndefined();
+    expect(docsRedirect('/docs/python/overview')).toBeUndefined();
+  });
+});
+
 describe('docs model (Docusaurus parity)', () => {
   it('derives slugs from frontmatter and paths', () => {
     expect(content.docs.byRoute.get('/docs/python')?.rel).toBe('python/overview.md');
     expect(content.docs.byRoute.get('/docs/python/api/meteostat.TimeSeries.fetch')?.rel).toBe(
       'python/api/meteostat.TimeSeries.fetch.md'
     );
-    expect(content.docs.byRoute.get('/docs/overview')?.rel).toBe('overview.md');
+    expect(content.docs.byRoute.get('/docs')?.rel).toBe('overview.md');
   });
 
   it('orders sections like the docs bar', () => {

@@ -26,7 +26,7 @@ export async function loadPage(file: string): Promise<PageModule> {
 /** Load the Markdown chunk behind a docs URL, if any */
 export async function preloadContent(path: string): Promise<void> {
   const clean = decodeURIComponent(path).replace(/\/+$/, '');
-  if (clean.startsWith('/docs/')) {
+  if (clean === '/docs' || clean.startsWith('/docs/')) {
     const { default: manifest } = await import('virtual:content/docs');
     const doc = manifest.docs[clean];
     if (doc) await loadPage(doc.file);

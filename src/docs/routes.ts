@@ -8,7 +8,10 @@ export const docsRoutes: RouteRecordRaw = {
   path: '/docs',
   component: () => import('./DocsLayout.vue'),
   children: [
-    { path: '', name: 'DocsHome', component: () => import('./DocsHome.vue') },
+    // The landing page is a regular doc (docs/overview.md, slug /)
+    { path: '', name: 'DocsIndex', component: () => import('./DocPage.vue') },
+    // Moved pages (the worker answers these with a 301)
+    { path: 'overview', redirect: '/docs' },
     { path: ':path(.*)*', name: 'Doc', component: () => import('./DocPage.vue') }
   ]
 };

@@ -16,15 +16,6 @@
       </button>
 
       <nav class="subbar-tabs docs-bar-tabs" aria-label="Documentation sections">
-        <!-- Docs home: highlighted like the section tabs -->
-        <router-link
-          to="/docs"
-          class="subbar-tab"
-          :class="{ active: isHome }"
-          :aria-current="isHome ? 'page' : undefined"
-        >
-          Documentation
-        </router-link>
         <router-link
           v-for="section in manifest.sections"
           :key="section.id"
@@ -69,15 +60,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { onMounted, ref } from 'vue';
 import manifest from 'virtual:content/docs';
 
 defineProps<{ activeSection?: string }>();
 const emit = defineEmits<{ menu: []; search: [] }>();
-
-const route = useRoute();
-const isHome = computed(() => route.name === 'DocsHome');
 
 // Platform-specific label, set after mount so pre-rendered markup and hydration agree
 const shortcut = ref('Ctrl K');

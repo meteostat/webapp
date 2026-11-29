@@ -111,7 +111,11 @@ useContentHead(
   computed(() =>
     meta.value
       ? {
-          title: `${meta.value.title} | Documentation | Meteostat`,
+          // The landing page is titled "Documentation" itself
+          title:
+            meta.value.route === '/docs'
+              ? `${meta.value.title} | Meteostat`
+              : `${meta.value.title} | Documentation | Meteostat`,
           description: meta.value.description,
           path: meta.value.route,
           breadcrumbs: meta.value.breadcrumbs,

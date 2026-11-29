@@ -1,5 +1,5 @@
 <template>
-  <div class="docs-shell" :class="{ 'is-home': isHome }">
+  <div class="docs-shell">
     <a class="skip-link" href="#docs-content">Skip to content</a>
 
     <DocsBar :active-section="section?.id" @menu="drawer = true" @search="openSearch" />
@@ -23,9 +23,6 @@
             <button type="button" class="btn-close" aria-label="Close menu" @click="drawer = false" />
           </div>
           <div class="docs-drawer-sections">
-            <router-link to="/docs" class="docs-drawer-section" :class="{ active: isHome }">
-              Documentation
-            </router-link>
             <router-link
               v-for="s in manifest.sections"
               :key="s.id"
@@ -59,7 +56,6 @@ const route = useRoute();
 const drawer = ref(false);
 const searchOpen = ref(false);
 
-const isHome = computed(() => route.name === 'DocsHome');
 const section = computed(() => {
   const doc = manifest.docs[route.path.replace(/\/+$/, '')];
   return doc ? manifest.sections.find((s) => s.id === doc.section) : undefined;
@@ -137,11 +133,6 @@ $bar-height: 52px;
   display: flex;
   max-width: 1480px;
   margin: 0 auto;
-
-  // The docs home has no sidebar: its full-bleed hero spans the viewport, sections center themselves
-  .is-home & {
-    max-width: none;
-  }
 }
 
 .docs-sidebar {

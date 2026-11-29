@@ -65,7 +65,7 @@ export function emitAll(c: Content, root: string, emit: Emit): void {
   emit('docs/llms.txt', llms.join('\n'));
   emit('llms.txt', llms.join('\n'));
 
-  emit('docs/sitemap.xml', sitemap([{ loc: DOCS_BASE }, ...Object.keys(docsManifest.docs).map((loc) => ({ loc }))]));
+  emit('docs/sitemap.xml', sitemap(Object.keys(docsManifest.docs).map((loc) => ({ loc }))));
 
   // Data files (also the redirect target for dev.meteostat.net/*.json)
   for (const name of ['parameters.json', 'providers.json']) {

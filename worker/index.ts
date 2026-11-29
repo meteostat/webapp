@@ -29,7 +29,7 @@ import {
   SITE_URL
 } from '../src/seo/meta';
 import metaLabels from '../src/components/panels/Meta.i18n.json';
-import { devSiteRedirect, docsCookbookRedirect, blogRedirect } from '../src/seo/redirects';
+import { devSiteRedirect, docsRedirect, blogRedirect } from '../src/seo/redirects';
 
 interface Env {
   ASSETS: Fetcher;
@@ -304,8 +304,8 @@ async function handleContent(request: Request, env: Env, url: URL): Promise<Resp
     url.pathname = url.pathname.replace(/\/+$/, '');
     return redirect(url, 301);
   }
-  const cookbook = docsCookbookRedirect(url.pathname);
-  if (cookbook) return redirect(new URL(cookbook, url), 301);
+  const moved = docsRedirect(url.pathname);
+  if (moved) return redirect(new URL(moved, url), 301);
 
   const isHead = request.method === 'HEAD';
   const path = decodeURIComponent(url.pathname);
