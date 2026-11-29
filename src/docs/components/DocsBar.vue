@@ -148,6 +148,13 @@ onMounted(() => {
     color: var(--ms-muted);
   }
 
+  // Icon only below sm: a square button with the icon centered
+  @include media-breakpoint-down(sm) {
+    justify-content: center;
+    width: 36px;
+    padding: 0;
+  }
+
   .label {
     display: none;
     min-width: 9rem;
