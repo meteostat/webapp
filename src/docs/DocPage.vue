@@ -58,7 +58,7 @@
     <aside class="doc-aside" aria-label="On this page">
       <div class="doc-aside-inner">
         <DocsToc v-if="page && page.toc.length" :items="page.toc" variant="rail" />
-        <CarbonAd />
+        <DocsAd />
       </div>
     </aside>
   </div>
@@ -77,7 +77,7 @@ import DocContent from './components/DocContent.vue';
 import DocsBreadcrumbs from './components/DocsBreadcrumbs.vue';
 import DocsToc from './components/DocsToc.vue';
 import DocsPager from './components/DocsPager.vue';
-import CarbonAd from './components/CarbonAd.vue';
+import DocsAd from './components/DocsAd.vue';
 import DocsNotFound from './DocsNotFound.vue';
 
 const route = useRoute();
