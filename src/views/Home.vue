@@ -1,98 +1,80 @@
 <template>
-  <div>
-    <div class="hero px-4 pt-5 text-center">
-      <h1 class="display-5 fw-bold">
-        {{ t('$slogan') }}
-      </h1>
-      <div class="col-lg-6 mx-auto">
-        <p class="lead mb-4">
-          {{ t('$heroText') }}
-        </p>
-        <div class="d-grid gap-2 d-sm-flex justify-content-sm-center mb-5">
-          <button type="button" class="btn btn-primary btn-lg px-4 me-sm-3" @click="myLocation()">
-            <icon :icon="['fas', 'map-marker-alt']" class="me-1" />
-            {{ t('myLocation') }}
-          </button>
-          <button type="button" class="btn btn-outline-dark btn-lg px-4" @click="findStations()">
-            <icon :icon="['fas', 'search']" class="me-1" />
-            {{ t('findStations') }}
-          </button>
-        </div>
-      </div>
-      <div class="overflow-hidden" style="max-height: 30vh">
-        <div class="container px-5">
-          <img
-            src="/assets/images/hero-map.png"
-            class="img-fluid border rounded-3 shadow-lg mb-4"
-            width="698"
-            height="380"
-            loading="lazy"
-          />
-        </div>
-      </div>
-    </div>
-    <div class="bg-light">
-      <div class="container col-xxl-8 px-4 py-5">
-        <div class="row flex-lg-row-reverse align-items-center g-5 py-5">
-          <div class="col-10 col-sm-8 col-lg-6">
-            <img
-              src="/assets/images/illustration-community.svg"
-              class="d-block mx-lg-auto img-fluid"
-              width="700"
-              loading="lazy"
-            />
-          </div>
-          <div class="col-lg-6">
-            <h2 class="display-5 lh-1 mb-3">
-              {{ t('$sections[0].title') }}
-            </h2>
-            <p class="lead">
-              {{ t('$sections[0].text') }}
-            </p>
-            <div class="d-grid gap-2 d-md-flex justify-content-md-start">
-              <router-link class="btn btn-primary btn-lg px-4 me-md-2" :to="$lp('/patrons')">
-                <icon :icon="['fas', 'user-friends']" class="me-1" />
-                {{ t('patrons') }}
-              </router-link>
-              <router-link class="btn btn-danger btn-lg px-4" :to="$lp('/donate')">
-                <icon :icon="['fas', 'heart']" class="me-1" />
-                {{ t('donation') }}
-              </router-link>
-            </div>
+  <div class="home">
+    <!-- Hero -->
+    <section class="home-hero">
+      <div class="home-hero-inner">
+        <div class="home-hero-copy">
+          <span class="home-eyebrow">{{ t('eyebrow') }}</span>
+          <h1>{{ t('$slogan') }}</h1>
+          <p class="home-lead">{{ t('$heroText') }}</p>
+          <div class="home-actions">
+            <button type="button" class="btn btn-primary home-btn" @click="myLocation()">
+              <icon :icon="['fas', 'map-marker-alt']" />
+              {{ t('myLocation') }}
+            </button>
+            <button type="button" class="btn btn-light home-btn" @click="findStations()">
+              <icon :icon="['fas', 'search']" />
+              {{ t('findStations') }}
+            </button>
           </div>
         </div>
-      </div>
-    </div>
-    <div class="container col-xxl-8 px-4 py-5">
-      <div class="row align-items-center g-5 py-5">
-        <div class="col-10 col-sm-8 col-lg-6">
-          <img
-            src="/assets/images/illustration-code.svg"
-            class="d-block mx-lg-auto img-fluid"
-            height="500"
-            loading="lazy"
-          />
-        </div>
-        <div class="col-lg-6">
-          <h2 class="display-5 lh-1 mb-3">
-            {{ t('$sections[1].title') }}
-          </h2>
-          <p class="lead">
-            {{ t('$sections[1].text') }}
-          </p>
-          <div class="d-grid gap-2 d-md-flex justify-content-md-start">
-            <router-link class="btn btn-primary btn-lg px-4 me-md-2" to="/docs">
-              <icon :icon="['fas', 'code']" class="me-1" />
-              {{ t('documentation') }}
-            </router-link>
-            <a class="btn btn-dark btn-lg px-4" href="https://github.com/meteostat" target="_blank" rel="noreferrer">
-              <icon :icon="['fab', 'github']" class="me-1" />
-              GitHub
-            </a>
-          </div>
+        <div class="home-hero-visual">
+          <HeroStripes />
         </div>
       </div>
-    </div>
+    </section>
+
+    <!-- What you get -->
+    <section class="home-section">
+      <div class="home-features">
+        <div v-for="(feature, i) in features" :key="i" class="home-feature">
+          <span class="home-feature-icon" :style="{ '--tint': feature.tint }" v-html="feature.icon" />
+          <h2>{{ t(`$features[${i}].title`) }}</h2>
+          <p>{{ t(`$features[${i}].text`) }}</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Community and developers -->
+    <section class="home-section home-cards">
+      <div class="home-card">
+        <img src="/assets/images/illustration-community.svg" class="home-card-art" width="700" height="350" alt="" loading="lazy" />
+        <span class="home-eyebrow">{{ t('supportEyebrow') }}</span>
+        <h2>{{ t('$sections[0].title') }}</h2>
+        <p>{{ t('$sections[0].text') }}</p>
+        <div class="home-actions">
+          <router-link class="btn btn-light home-btn" :to="$lp('/patrons')">
+            <icon :icon="['fas', 'user-friends']" />
+            {{ t('patrons') }}
+          </router-link>
+          <router-link class="btn btn-light home-btn" :to="$lp('/donate')">
+            <icon :icon="['fas', 'heart']" class="text-danger" />
+            {{ t('donation') }}
+          </router-link>
+        </div>
+      </div>
+      <div class="home-card">
+        <span class="home-eyebrow">{{ t('developersEyebrow') }}</span>
+        <h2>{{ t('$sections[1].title') }}</h2>
+        <p>{{ t('$sections[1].text') }}</p>
+        <div class="home-dev-links">
+          <router-link v-for="link in devLinks" :key="link.to" :to="link.to" class="home-dev-link">
+            <span>{{ t(link.label) }}</span>
+            <icon :icon="['fas', 'arrow-right']" />
+          </router-link>
+        </div>
+        <div class="home-actions">
+          <router-link class="btn btn-primary home-btn" to="/docs">
+            <icon :icon="['fas', 'code']" />
+            {{ t('documentation') }}
+          </router-link>
+          <a class="btn btn-light home-btn" href="https://github.com/meteostat" target="_blank" rel="noreferrer">
+            <icon :icon="['fab', 'github']" />
+            GitHub
+          </a>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -101,14 +83,42 @@ import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { encodePlacemark } from '~/utils/placemarks';
 import { fetchJson } from '~/utils/api';
+import HeroStripes from '~/components/home/HeroStripes.vue';
+
+const icon = (d: string) =>
+  `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+/** "What you get" tiles; texts in the i18n block ($features) */
+const FEATURES = [
+  {
+    tint: '#0678be',
+    icon: icon('<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>')
+  },
+  { tint: '#c2410c', icon: icon('<path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"/><path d="M12 9v6"/>') },
+  { tint: '#0f8a5f', icon: icon('<path d="M4 19h16"/><path d="M6 15l4-5 3 3 5-7"/>') },
+  {
+    tint: '#7c4dcc',
+    icon: icon('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/>')
+  }
+];
+
+/** Entry points into the docs (developers card) */
+const DEV_LINKS = [
+  { label: 'python', to: '/docs/python' },
+  { label: 'cli', to: '/docs/cli' },
+  { label: 'api', to: '/docs/api' },
+  { label: 'datasets', to: '/docs/data' }
+];
 
 export default defineComponent({
   name: 'Home',
 
+  components: { HeroStripes },
+
   setup(): Record<string, any> {
     const { t } = useI18n();
 
-    return { t };
+    return { t, features: FEATURES, devLinks: DEV_LINKS };
   },
 
   methods: {
@@ -146,19 +156,262 @@ export default defineComponent({
 </script>
 
 <style lang="scss">
+@import '~/style/variables';
 @import 'bootstrap/scss/functions';
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/mixins';
 
-.hero {
-  background: linear-gradient(165deg, #f7f5fb 50%, #fff 50%);
-  background-size: cover;
-  color: $dark;
+.home {
+  h1,
+  h2 {
+    color: var(--ms-ink);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
 }
-.sponsor {
-  max-height: 50px;
-  max-width: 150px;
-  object-fit: contain;
+
+.home-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  color: var(--ms-primary);
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.home-btn {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 1.1rem;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+
+  @include media-breakpoint-down(sm) {
+    flex: 1 1 100%;
+  }
+}
+
+/* Hero ---------------------------------------------------------------------- */
+.home-hero {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--ms-border);
+  background:
+    radial-gradient(1000px 420px at 85% -10%, rgba($primary, 0.13), transparent 60%),
+    radial-gradient(700px 360px at -10% 110%, rgba(#7c4dcc, 0.07), transparent 60%),
+    linear-gradient(180deg, #f7fafd, #fff);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 1px 1px, rgba(15, 27, 45, 0.08) 1px, transparent 0) 0 0 / 22px 22px;
+    mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.7), transparent 85%);
+    pointer-events: none;
+  }
+
+  &-inner {
+    position: relative;
+    display: grid;
+    gap: 2.5rem;
+    align-items: center;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 3rem 1.25rem 3.5rem;
+
+    @include media-breakpoint-up(lg) {
+      grid-template-columns: 1fr 1.05fr;
+      gap: 3.5rem;
+      padding: 5rem 2rem 5.5rem;
+    }
+  }
+
+  h1 {
+    margin-bottom: 1rem;
+    font-size: clamp(2rem, 5vw, 3.1rem);
+    line-height: 1.1;
+  }
+
+  .home-lead {
+    max-width: 34rem;
+    margin-bottom: 1.75rem;
+    color: var(--ms-text);
+    font-size: 1.1rem;
+    line-height: 1.65;
+  }
+}
+
+/* Sections ------------------------------------------------------------------ */
+.home-section {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 0;
+
+  @include media-breakpoint-up(lg) {
+    padding: 4rem 2rem 0;
+  }
+
+  &:last-child {
+    padding-bottom: 4rem;
+  }
+}
+
+.home-features {
+  display: grid;
+  gap: 1rem;
+
+  // 2 × 2 on tablets, one row on desktops (never 3 + 1)
+  @include media-breakpoint-up(sm) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  @include media-breakpoint-up(lg) {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.home-feature {
+  padding: 1.25rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 12px;
+  background: #fff;
+
+  // Phones: icon beside the text keeps the four tiles short
+  @include media-breakpoint-down(sm) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 0.9rem;
+    padding: 1rem;
+
+    .home-feature-icon {
+      grid-row: span 2;
+    }
+
+    h2 {
+      margin-top: 0;
+    }
+  }
+
+  h2 {
+    margin: 0.9rem 0 0.35rem;
+    font-size: 1.05rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--ms-muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+
+  &-icon {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--tint) 10%, transparent);
+    color: var(--tint);
+  }
+}
+
+.home-cards {
+  display: grid;
+  gap: 1.25rem;
+
+  @include media-breakpoint-up(lg) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 16px;
+  background: var(--ms-surface);
+
+  @include media-breakpoint-up(md) {
+    padding: 2.25rem;
+  }
+
+  h2 {
+    margin-bottom: 0.75rem;
+    font-size: 1.6rem;
+  }
+
+  p {
+    margin-bottom: 1.5rem;
+    color: var(--ms-text);
+    line-height: 1.65;
+  }
+
+  .home-actions {
+    margin-top: auto;
+  }
+
+  &-art {
+    width: 100%;
+    max-width: 280px;
+    height: auto;
+    margin-bottom: 1.5rem;
+  }
+}
+
+.home-dev-links {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+
+  @include media-breakpoint-up(sm) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.home-dev-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ms-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+
+  svg {
+    color: var(--ms-subtle);
+    font-size: 0.8rem;
+    transition: transform 0.15s;
+  }
+
+  &:hover {
+    border-color: rgba(var(--ms-primary-rgb), 0.45);
+    color: var(--ms-primary);
+
+    svg {
+      color: var(--ms-primary);
+      transform: translateX(2px);
+    }
+  }
 }
 </style>
 
@@ -178,7 +431,32 @@ export default defineComponent({
         "title": "Made for Developers.",
         "text": "Meteostat is one of the largest providers of open weather and climate data. Access long-term time series of thousands of weather stations and integrate Meteostat data into your products, applications and workflows. Thanks to our open data policy, Meteostat is an ideal data source for research and educational projects."
       }
-    ]
+    ],
+    "eyebrow": "Open weather and climate data",
+    "$features": [
+      {
+        "title": "Stations worldwide",
+        "text": "Hourly, daily and monthly observations from thousands of weather stations."
+      },
+      {
+        "title": "Climate normals",
+        "text": "See how a period compares with the long-term climate of a place."
+      },
+      {
+        "title": "Charts, tables & export",
+        "text": "Explore the data interactively and download it for your own analysis."
+      },
+      {
+        "title": "Free and open",
+        "text": "Data is published under the Creative Commons CC BY 4.0 license."
+      }
+    ],
+    "supportEyebrow": "Community",
+    "developersEyebrow": "Developers",
+    "python": "Python library",
+    "cli": "Command line",
+    "api": "JSON API",
+    "datasets": "Datasets"
   },
   "de": {
     "$slogan": "Wetterrückblick und Klimadaten",
@@ -194,7 +472,32 @@ export default defineComponent({
         "title": "Für Entwickler.",
         "text": "Meteostat ist einer der größten Anbieter offener Wetter- und Klimadaten. Greifen Sie auf langjährige Zeitreihen tausender Wetterstationen zu und integrieren Sie Meteostat-Daten in Ihre Produkte, Anwendungen und Arbeitsabläufe. Dank unserer offenen Datenpolitik ist Meteostat eine ideale Datenquelle für Forschungs- und Bildungsprojekte."
       }
-    ]
+    ],
+    "eyebrow": "Offene Wetter- und Klimadaten",
+    "$features": [
+      {
+        "title": "Stationen weltweit",
+        "text": "Stündliche, tägliche und monatliche Beobachtungen tausender Wetterstationen."
+      },
+      {
+        "title": "Klimanormale",
+        "text": "Vergleichen Sie einen Zeitraum mit dem langjährigen Klima eines Ortes."
+      },
+      {
+        "title": "Diagramme, Tabellen & Export",
+        "text": "Erkunden Sie die Daten interaktiv und laden Sie sie für eigene Auswertungen herunter."
+      },
+      {
+        "title": "Frei und offen",
+        "text": "Die Daten stehen unter der Lizenz Creative Commons CC BY 4.0."
+      }
+    ],
+    "supportEyebrow": "Community",
+    "developersEyebrow": "Entwickler",
+    "python": "Python-Bibliothek",
+    "cli": "Kommandozeile",
+    "api": "JSON-API",
+    "datasets": "Datensätze"
   },
   "it": {
     "$slogan": "L'archivio del meteo",
@@ -210,7 +513,32 @@ export default defineComponent({
         "title": "Pensato per gli sviluppatori.",
         "text": "Meteostat è uno dei maggiori fornitori di dati meteo e climatici aperti. Accedi a serie temporali pluriennali di migliaia di stazioni meteo e integra i dati di Meteostat nei tuoi prodotti, applicazioni e flussi di lavoro. Grazie alla nostra politica di dati aperti, Meteostat è una fonte ideale per progetti di ricerca e didattici."
       }
-    ]
+    ],
+    "eyebrow": "Dati meteo e climatici aperti",
+    "$features": [
+      {
+        "title": "Stazioni in tutto il mondo",
+        "text": "Osservazioni orarie, giornaliere e mensili da migliaia di stazioni meteo."
+      },
+      {
+        "title": "Normali climatiche",
+        "text": "Confronta un periodo con il clima di lungo periodo di un luogo."
+      },
+      {
+        "title": "Grafici, tabelle ed esportazione",
+        "text": "Esplora i dati in modo interattivo e scaricali per le tue analisi."
+      },
+      {
+        "title": "Liberi e aperti",
+        "text": "I dati sono pubblicati con licenza Creative Commons CC BY 4.0."
+      }
+    ],
+    "supportEyebrow": "Community",
+    "developersEyebrow": "Sviluppatori",
+    "python": "Libreria Python",
+    "cli": "Riga di comando",
+    "api": "API JSON",
+    "datasets": "Dataset"
   },
   "es": {
     "$slogan": "El archivo del tiempo",
@@ -226,7 +554,32 @@ export default defineComponent({
         "title": "Hecho para desarrolladores.",
         "text": "Meteostat es uno de los mayores proveedores de datos meteorológicos y climáticos abiertos. Accede a series temporales de largo plazo de miles de estaciones meteorológicas e integra los datos de Meteostat en tus productos, aplicaciones y flujos de trabajo. Gracias a nuestra política de datos abiertos, Meteostat es una fuente de datos ideal para proyectos de investigación y educativos."
       }
-    ]
+    ],
+    "eyebrow": "Datos meteorológicos y climáticos abiertos",
+    "$features": [
+      {
+        "title": "Estaciones en todo el mundo",
+        "text": "Observaciones horarias, diarias y mensuales de miles de estaciones meteorológicas."
+      },
+      {
+        "title": "Normales climáticas",
+        "text": "Compara un periodo con el clima a largo plazo de un lugar."
+      },
+      {
+        "title": "Gráficos, tablas y exportación",
+        "text": "Explora los datos de forma interactiva y descárgalos para tus propios análisis."
+      },
+      {
+        "title": "Libres y abiertos",
+        "text": "Los datos se publican bajo la licencia Creative Commons CC BY 4.0."
+      }
+    ],
+    "supportEyebrow": "Comunidad",
+    "developersEyebrow": "Desarrolladores",
+    "python": "Biblioteca Python",
+    "cli": "Línea de comandos",
+    "api": "API JSON",
+    "datasets": "Conjuntos de datos"
   },
   "nl": {
     "$slogan": "Het geheugen van het weer",
@@ -242,7 +595,32 @@ export default defineComponent({
         "title": "Gemaakt voor ontwikkelaars.",
         "text": "Meteostat is een van de grootste aanbieders van open weer- en klimaatgegevens. Krijg toegang tot langjarige tijdreeksen van duizenden weerstations en integreer Meteostat-gegevens in je producten, applicaties en workflows. Dankzij ons opendatabeleid is Meteostat een ideale gegevensbron voor onderzoeks- en onderwijsprojecten."
       }
-    ]
+    ],
+    "eyebrow": "Open weer- en klimaatgegevens",
+    "$features": [
+      {
+        "title": "Stations wereldwijd",
+        "text": "Waarnemingen per uur, dag en maand van duizenden weerstations."
+      },
+      {
+        "title": "Klimaatnormalen",
+        "text": "Vergelijk een periode met het langjarige klimaat van een plaats."
+      },
+      {
+        "title": "Grafieken, tabellen en export",
+        "text": "Verken de gegevens interactief en download ze voor je eigen analyses."
+      },
+      {
+        "title": "Vrij en open",
+        "text": "De gegevens worden gepubliceerd onder de licentie Creative Commons CC BY 4.0."
+      }
+    ],
+    "supportEyebrow": "Community",
+    "developersEyebrow": "Ontwikkelaars",
+    "python": "Python-bibliotheek",
+    "cli": "Opdrachtregel",
+    "api": "JSON-API",
+    "datasets": "Datasets"
   },
   "fr": {
     "$slogan": "La mémoire de la météo",
@@ -258,7 +636,32 @@ export default defineComponent({
         "title": "Conçu pour les développeurs.",
         "text": "Meteostat est l'un des plus grands fournisseurs de données météorologiques et climatiques ouvertes. Accédez à des séries temporelles longues de milliers de stations météo et intégrez les données de Meteostat dans vos produits, applications et flux de travail. Grâce à notre politique de données ouvertes, Meteostat est une source de données idéale pour les projets de recherche et d'enseignement."
       }
-    ]
+    ],
+    "eyebrow": "Données météo et climatiques ouvertes",
+    "$features": [
+      {
+        "title": "Stations dans le monde entier",
+        "text": "Observations horaires, journalières et mensuelles de milliers de stations météo."
+      },
+      {
+        "title": "Normales climatiques",
+        "text": "Comparez une période avec le climat à long terme d’un lieu."
+      },
+      {
+        "title": "Graphiques, tableaux et export",
+        "text": "Explorez les données de manière interactive et téléchargez-les pour vos propres analyses."
+      },
+      {
+        "title": "Libres et ouvertes",
+        "text": "Les données sont publiées sous la licence Creative Commons CC BY 4.0."
+      }
+    ],
+    "supportEyebrow": "Communauté",
+    "developersEyebrow": "Développeurs",
+    "python": "Bibliothèque Python",
+    "cli": "Ligne de commande",
+    "api": "API JSON",
+    "datasets": "Jeux de données"
   },
   "pt": {
     "$slogan": "O arquivo do tempo",
@@ -274,7 +677,32 @@ export default defineComponent({
         "title": "Feito para programadores.",
         "text": "O Meteostat é um dos maiores fornecedores de dados meteorológicos e climáticos abertos. Aceda a séries temporais longas de milhares de estações meteorológicas e integre os dados do Meteostat nos seus produtos, aplicações e fluxos de trabalho. Graças à nossa política de dados abertos, o Meteostat é uma fonte de dados ideal para projetos de investigação e educação."
       }
-    ]
+    ],
+    "eyebrow": "Dados meteorológicos e climáticos abertos",
+    "$features": [
+      {
+        "title": "Estações em todo o mundo",
+        "text": "Observações horárias, diárias e mensais de milhares de estações meteorológicas."
+      },
+      {
+        "title": "Normais climatológicas",
+        "text": "Compare um período com o clima de longo prazo de um local."
+      },
+      {
+        "title": "Gráficos, tabelas e exportação",
+        "text": "Explore os dados de forma interativa e descarregue-os para as suas análises."
+      },
+      {
+        "title": "Livres e abertos",
+        "text": "Os dados são publicados sob a licença Creative Commons CC BY 4.0."
+      }
+    ],
+    "supportEyebrow": "Comunidade",
+    "developersEyebrow": "Programadores",
+    "python": "Biblioteca Python",
+    "cli": "Linha de comandos",
+    "api": "API JSON",
+    "datasets": "Conjuntos de dados"
   },
   "ru": {
     "$slogan": "Летопись погоды",
@@ -290,7 +718,32 @@ export default defineComponent({
         "title": "Создано для разработчиков.",
         "text": "Meteostat — один из крупнейших поставщиков открытых данных о погоде и климате. Получите доступ к многолетним временным рядам тысяч метеостанций и интегрируйте данные Meteostat в свои продукты, приложения и рабочие процессы. Благодаря нашей политике открытых данных Meteostat — идеальный источник данных для исследовательских и образовательных проектов."
       }
-    ]
+    ],
+    "eyebrow": "Открытые данные о погоде и климате",
+    "$features": [
+      {
+        "title": "Станции по всему миру",
+        "text": "Почасовые, суточные и месячные наблюдения тысяч метеостанций."
+      },
+      {
+        "title": "Климатические нормы",
+        "text": "Сравните период с многолетним климатом места."
+      },
+      {
+        "title": "Графики, таблицы и экспорт",
+        "text": "Изучайте данные интерактивно и скачивайте их для собственного анализа."
+      },
+      {
+        "title": "Свободные и открытые",
+        "text": "Данные публикуются под лицензией Creative Commons CC BY 4.0."
+      }
+    ],
+    "supportEyebrow": "Сообщество",
+    "developersEyebrow": "Разработчикам",
+    "python": "Библиотека Python",
+    "cli": "Командная строка",
+    "api": "JSON API",
+    "datasets": "Наборы данных"
   }
 }
 </i18n>
