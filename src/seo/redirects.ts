@@ -1,5 +1,5 @@
 /**
- * Legacy URL redirects (PLAN.md §9.1, §16). Framework-free: used by the edge worker, the router and tests.
+ * Legacy URL redirects. Framework-free: used by the edge worker, the router and tests.
  *
  *  - dev.meteostat.net/<path>          → /docs/<path> (Docusaurus, .html stripped)
  *  - former cookbook (docs and blog)   → docs examples / Python docs

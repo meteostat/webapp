@@ -1,5 +1,5 @@
 /**
- * Segmenter (PLAN.md §7.2): splits the final HAST into static HTML segments and
+ * Segmenter: splits the final HAST into static HTML segments and
  * widget segments, and produces the crawler-friendly fallback HTML.
  */
 import type { Root, Element, RootContent } from 'hast';

@@ -1,6 +1,6 @@
 name: Sync Metadata
 
-# Regenerates docs/_data/{parameters,providers}.json from Meteostat Python (PLAN.md §11 Phase 1).
+# Regenerates docs/_data/{parameters,providers}.json from Meteostat Python.
 # Ported from meteostat/docs; opens a pull request instead of pushing to main.
 on:
   workflow_dispatch:

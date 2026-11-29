@@ -38,7 +38,7 @@ function structuredData(h: ContentHead): object[] {
 }
 
 /**
- * <head> for docs pages (PLAN.md §9.1): English, canonical, no hreflang,
+ * <head> for docs pages: English, canonical, no hreflang,
  * Open Graph and structured data. Rendered into the static HTML at build time (SSG).
  */
 export function useContentHead(head: Ref<ContentHead | null>) {

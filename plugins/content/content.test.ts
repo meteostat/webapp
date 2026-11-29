@@ -1,5 +1,5 @@
 /**
- * Content integrity (PLAN.md §11 Phase 2): the real docs build without errors, every
+ * Content integrity: the real docs build without errors, every
  * former URL still resolves, and the Markdown pipeline handles the Docusaurus-era syntax.
  */
 import fs from 'node:fs';

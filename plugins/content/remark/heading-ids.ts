@@ -1,5 +1,5 @@
 /**
- * Explicit heading IDs: `## 🔌 Access {#access}` (Docusaurus syntax, PLAN.md §6).
+ * Explicit heading IDs: `## 🔌 Access {#access}` (Docusaurus syntax).
  * Headings without one get a github-slugger ID later (rehype/headings.ts).
  */
 import type { Root, Text } from 'mdast';

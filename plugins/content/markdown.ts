@@ -1,5 +1,5 @@
 /**
- * Markdown pipeline for the docs (PLAN.md §7.2):
+ * Markdown pipeline for the docs:
  *
  * remark-parse → gfm → directive → heading-ids → directives → links/images → remark-rehype →
  * rehype-raw → Shiki → headings/TOC → code blocks → elements → segments

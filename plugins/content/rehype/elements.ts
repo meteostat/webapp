@@ -1,5 +1,5 @@
 /**
- * Small element tweaks (PLAN.md §7.2): responsive tables, external links, lazy images.
+ * Small element tweaks: responsive tables, external links, lazy images.
  */
 import type { Root, Element } from 'hast';
 import { visit, SKIP } from 'unist-util-visit';

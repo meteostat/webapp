@@ -1,7 +1,7 @@
 import type { PageModule } from '@content/types.ts';
 import { safeDecode } from '~/utils/url';
 
-/** One lazy chunk per Markdown page (PLAN.md §7.3) */
+/** One lazy chunk per Markdown page */
 const docs = import.meta.glob<PageModule>(['/docs/**/*.md', '!/docs/**/_*/**', '!/docs/README.md'], {
   import: 'default'
 });

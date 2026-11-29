@@ -1,5 +1,5 @@
 /**
- * One-off migration: Docusaurus MDX constructs → Markdown directives (PLAN.md §6).
+ * One-off migration: Docusaurus MDX constructs → Markdown directives.
  *
  *   npx tsx plugins/content/scripts/migrate-from-docusaurus.ts
  *

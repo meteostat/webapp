@@ -6,7 +6,7 @@ import { blogRedirect } from '~/seo/redirects';
 import { localePath } from '~/i18n/path';
 
 /**
- * Routes (PLAN.md §5.1). Router base is `/`:
+ * Routes. Router base is `/`:
  *
  *  - /:locale/…   the localized app (stations, places, donate, …)
  *  - /docs/…      English-only documentation

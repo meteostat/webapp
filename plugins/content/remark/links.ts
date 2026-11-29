@@ -1,5 +1,5 @@
 /**
- * Links, images and code meta (PLAN.md §6):
+ * Links, images and code meta:
  *
  *  - internal links are resolved at build time to /docs/… (unknown targets fail the build)
  *  - images become hashed assets with width/height

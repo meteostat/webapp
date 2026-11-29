@@ -2,7 +2,7 @@
 
 The developer documentation served at [meteostat.net/docs](https://meteostat.net/docs). Pages are plain
 Markdown (CommonMark + GitHub Flavored Markdown) plus a few directives. They are compiled at build time by
-`plugins/content` (see `PLAN.md` §6 and §7).
+`plugins/content`.
 
 ```bash
 npm run dev      # http://localhost:3333/docs (hot reload on save)

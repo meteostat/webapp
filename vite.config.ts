@@ -16,7 +16,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   },
 
   plugins: [
-    // Docs (PLAN.md §7): Markdown compiled at build time
+    // Docs: Markdown compiled at build time
     content(),
     Vue(),
     VueI18n({

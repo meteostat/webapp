@@ -1,5 +1,5 @@
 /**
- * Docs collection (PLAN.md §7.1): Docusaurus-compatible ids, slugs and sidebars.
+ * Docs collection: Docusaurus-compatible ids, slugs and sidebars.
  */
 import fs from 'node:fs';
 import path from 'node:path';

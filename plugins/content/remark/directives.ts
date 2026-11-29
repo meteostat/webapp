@@ -1,5 +1,5 @@
 /**
- * Markdown directives (PLAN.md §6):
+ * Markdown directives:
  *
  *   :::tip[Title] … :::                      admonitions (tip, info, note, warning, danger, caution, important)
  *   ::::::tabs  :::::tab{label value default} … ::::: ::::::

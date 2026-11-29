@@ -1,5 +1,5 @@
 /**
- * Search index (PLAN.md §10.1): one MiniSearch document per page intro and per h2/h3 section,
+ * Search index: one MiniSearch document per page intro and per h2/h3 section,
  * across all docs. Serialised at build time, lazy-loaded by the search modal.
  */
 import MiniSearch from 'minisearch';

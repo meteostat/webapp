@@ -1,5 +1,5 @@
 /**
- * Code blocks (PLAN.md §7.2):
+ * Code blocks:
  *  - Shiki transformer for Docusaurus magic comments (highlight-next-line, highlight-start/end)
  *  - `title="…"` meta
  *  - a wrapper with a header (language or title) and a copy button (wired up by DocContent.vue)

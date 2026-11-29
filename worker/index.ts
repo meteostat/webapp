@@ -7,7 +7,7 @@
  *  - <title>, description, canonical, hreflang, Open Graph and <html lang>
  *  - a plain-text summary inside #app (replaced by Vue on mount)
  *  - real HTTP status codes: 404 for unknown pages, 301 for legacy URLs
- *  - /docs (English-only, PLAN.md §9.1): static pages generated at build time
+ *  - /docs (English-only): static pages generated at build time
  *    (SSG, scripts/ssg.ts) with real 404s
  *  - dev.meteostat.net: 301 to /docs (former Docusaurus site)
  *

@@ -1,5 +1,5 @@
 /**
- * Headings (PLAN.md §7.2):
+ * Headings:
  *  - the first <h1> is lifted out of the content (rendered by the page header)
  *  - every h2–h6 gets an id (explicit {#id} or github-slugger, same as Docusaurus) and a hover anchor
  *  - h2/h3 (configurable) are collected into the TOC

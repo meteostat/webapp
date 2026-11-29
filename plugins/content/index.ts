@@ -1,5 +1,5 @@
 /**
- * Meteostat content plugin (PLAN.md §4, §7): the docs compiled at build time.
+ * Meteostat content plugin: the docs compiled at build time.
  *
  *   virtual:content/docs   DocsManifest
  *   /docs/**.md            PageModule (one lazy chunk per page)

@@ -1,5 +1,5 @@
 /**
- * Locale-aware paths (PLAN.md §5.1).
+ * Locale-aware paths.
  *
  * The router base is `/`. App routes live under `/:locale`, the docs are English-only and
  * unprefixed. App links rendered inside the docs point to the visitor's preferred locale.

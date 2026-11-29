@@ -18,7 +18,7 @@ const contentReady = () =>
   });
 
 /**
- * Router scroll behaviour (PLAN.md §5.1): back/forward restores the position, #anchors scroll to
+ * Router scroll behaviour: back/forward restores the position, #anchors scroll to
  * the heading (waiting for lazily loaded content), everything else starts at the top.
  */
 export const scrollBehavior: RouterScrollBehavior = async (to, from, saved) => {

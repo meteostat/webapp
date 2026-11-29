@@ -13,7 +13,7 @@ defineProps<{ segments: Segment[] }>();
 const router = useRouter();
 
 /**
- * One delegated handler for the static HTML (PLAN.md §7.2):
+ * One delegated handler for the static HTML:
  *  - internal links → client-side navigation
  *  - code block copy buttons
  */

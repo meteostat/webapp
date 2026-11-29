@@ -1,5 +1,5 @@
 /**
- * SSG entry (PLAN.md §7): renders the docs to static HTML at build time.
+ * SSG entry: renders the docs to static HTML at build time.
  * Built with `vite build --ssr src/entry-server.ts` and driven by scripts/ssg.ts.
  */
 import { renderToString } from 'vue/server-renderer';

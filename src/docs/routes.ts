@@ -2,7 +2,7 @@ import type { RouteRecordRaw } from 'vue-router';
 import { localePath } from '~/i18n/path';
 
 /**
- * /docs routes (PLAN.md §5.1). A single catch-all child keeps the docs manifest out of the
+ * /docs routes. A single catch-all child keeps the docs manifest out of the
  * main bundle: DocPage looks the route up lazily and renders the docs 404 for unknown paths.
  */
 export const docsRoutes: RouteRecordRaw = {

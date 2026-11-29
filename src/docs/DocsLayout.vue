@@ -76,7 +76,7 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') drawer.value = false;
 }
 
-/** Context7 widget (PLAN.md §10.2): only on docs pages */
+/** Context7 widget: only on docs pages */
 function loadContext7() {
   if (document.getElementById('context7-widget')) return;
   const script = document.createElement('script');

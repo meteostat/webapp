@@ -1,5 +1,5 @@
 /**
- * Static site generation for the docs (PLAN.md §7, §9).
+ * Static site generation for the docs.
  *
  *   vite build                                         → dist/ (client, incl. .vite/ssr-manifest.json)
  *   vite build --ssr src/entry-server.ts --outDir dist-ssr
