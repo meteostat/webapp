@@ -22,7 +22,6 @@ const sidebars: SidebarsConfig = {
       { type: 'doc', id: 'parameters' },
       { type: 'doc', id: 'weather-stations' },
       { type: 'doc', id: 'contribute' },
-      { type: 'doc', id: 'donate' },
       { type: 'doc', id: 'ai' },
       { type: 'doc', id: 'faq' },
       { type: 'doc', id: 'legal' },

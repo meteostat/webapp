@@ -92,6 +92,12 @@ const MOVED_DOCS: Record<string, string> = {
   '/overview': ''
 };
 
+/** Docs pages replaced by an app page (paths without /docs → app path without locale) */
+export const DOCS_TO_APP: Record<string, string> = {
+  // Duplicated the app's donate page
+  '/donate': '/donate'
+};
+
 /** Files that moved under /docs */
 const FILES = new Set(['/parameters.json', '/providers.json', '/context7.json', '/llms.txt']);
 
@@ -110,6 +116,7 @@ export function devSiteRedirect(pathname: string): string {
   // Docusaurus tag pages only listed cookbook recipes
   if (p === '/tags' || p.startsWith('/tags/')) return '/docs/examples';
   if (COOKBOOK_REDIRECTS[p]) return COOKBOOK_REDIRECTS[p];
+  if (DOCS_TO_APP[p]) return DOCS_TO_APP[p];
   if (LEGACY_PATHS[p] !== undefined) p = LEGACY_PATHS[p];
   else if (MOVED_DOCS[p] !== undefined) p = MOVED_DOCS[p];
   else {
@@ -119,9 +126,14 @@ export function devSiteRedirect(pathname: string): string {
   return `/docs${p}`;
 }
 
-/** Old paths under /docs: moved pages, and the cookbook → examples */
+/**
+ * Old paths under /docs: moved pages, pages replaced by an app page (returned without the
+ * locale prefix, e.g. /donate) and the cookbook → examples
+ */
 export function docsRedirect(pathname: string): string | undefined {
   const p = pathname.replace(/\/+$/, '');
+  const app = DOCS_TO_APP[p.slice('/docs'.length)];
+  if (p.startsWith('/docs/') && app) return app;
   const moved = MOVED_DOCS[p.slice('/docs'.length)];
   if (p.startsWith('/docs/') && moved !== undefined) return `/docs${moved}`;
   if (!p.startsWith('/docs/cookbook')) return undefined;

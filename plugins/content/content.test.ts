@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildContent, type Content } from './index.ts';
 import { renderMarkdown, type RenderContext } from './markdown.ts';
 import { AssetRegistry } from './assets.ts';
-import { devSiteRedirect, docsRedirect, blogRedirect, COOKBOOK_REDIRECTS, BLOG_REDIRECTS } from '../../src/seo/redirects.ts';
+import { devSiteRedirect, docsRedirect, blogRedirect, COOKBOOK_REDIRECTS, BLOG_REDIRECTS, DOCS_TO_APP } from '../../src/seo/redirects.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const fixture = (name: string) => fs.readFileSync(path.join(import.meta.dirname, '__fixtures__', name), 'utf8');
@@ -23,6 +23,8 @@ function resolves(target: string): boolean {
   const [p, hash] = target.split('#');
   if (hash) return !!content.docsRendered.get(p)?.ids.has(hash);
   if (p === '/' || p === '/docs' || content.docsManifest.docs[p]) return true;
+  // App pages that replaced docs pages (the worker adds the locale)
+  if (Object.values(DOCS_TO_APP).includes(p)) return true;
   // Files emitted at build time
   return /^\/docs\/(parameters|providers|context7)\.json$|^\/docs\/llms\.txt$|^\/docs\/changelog\/\w+\/(rss|atom)\.xml$/.test(
     p
@@ -111,6 +113,8 @@ describe('legacy URLs', () => {
 describe('moved docs pages', () => {
   it('redirects the former overview page to the docs landing page', () => {
     expect(docsRedirect('/docs/overview')).toBe('/docs');
+    expect(docsRedirect('/docs/donate')).toBe('/donate');
+    expect(devSiteRedirect('/donate.html')).toBe('/donate');
     expect(docsRedirect('/docs/overview/')).toBe('/docs');
     expect(docsRedirect('/docs/cookbook/python')).toBe('/docs/examples');
     expect(docsRedirect('/docs')).toBeUndefined();
