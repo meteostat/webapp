@@ -120,21 +120,54 @@ a > * {
   }
 }
 
-/* Offcanvas */
-.loading::before,
-.offcanvas-backdrop::before {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 1039;
-  width: 100vw;
-  height: 100vh;
-  content: '';
-  background-color: rgba(200, 200, 200, 0.5);
+/* Offcanvas (settings, date range) */
+.offcanvas-backdrop {
+  background: rgb(15 27 45);
+  backdrop-filter: blur(2px);
+
+  &.show {
+    opacity: 0.28;
+  }
 }
 
 .offcanvas {
+  border-color: var(--ms-border) !important;
+  box-shadow: -16px 0 40px -12px rgba(15, 27, 45, 0.18);
   transition: none;
+}
+
+// Same height and border as the main navbar
+.offcanvas-header {
+  flex-shrink: 0;
+  height: 60px;
+  padding: 0 0.75rem 0 1.25rem;
+  border-bottom: 1px solid var(--ms-border);
+
+  .offcanvas-title {
+    color: var(--ms-ink);
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .btn-close {
+    width: 36px;
+    height: 36px;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border-radius: 8px;
+    background-size: 11px;
+    opacity: 0.55;
+
+    &:hover {
+      background-color: var(--ms-surface-2);
+      opacity: 0.9;
+    }
+
+    &:focus {
+      box-shadow: none;
+    }
+  }
 }
 
 /* Navbars */

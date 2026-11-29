@@ -1,53 +1,68 @@
 <template>
   <div class="offcanvas-header">
-    <h5 class="offcanvas-title">
+    <h2 class="settings-title">
+      <icon :icon="['fas', 'cog']" />
       {{ t('settings') }}
-    </h5>
-    <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" :aria-label="t('close')" />
+    </h2>
+    <button type="button" class="settings-close" data-bs-dismiss="offcanvas" :aria-label="t('close')">
+      <svg
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+      >
+        <path d="M6 6l12 12M18 6 6 18" />
+      </svg>
+    </button>
   </div>
-  <div class="offcanvas-body">
-    <div class="form-check form-switch">
-      <input id="imperial" v-model="settings.imperial" class="form-check-input" type="checkbox" />
-      <label for="imperial">{{ t('imperialUnits') }}</label>
-      <div class="form-text">
-        {{ t('imperialUnitsText') }}
-      </div>
-    </div>
-    <div class="form-check form-switch mt-4">
-      <input id="model" v-model="settings.model" class="form-check-input" type="checkbox" />
-      <label for="model">{{ t('modelData') }}</label>
-      <div class="form-text">
-        {{ t('modelDataText') }}
-      </div>
-    </div>
-    <div class="form-check form-switch mt-4">
-      <input id="timezone" v-model="settings.timezone" class="form-check-input" type="checkbox" />
-      <label for="timezone">{{ t('localTimeZone') }}</label>
-      <div class="form-text">
-        {{ t('localTimeZoneText') }}
-      </div>
-    </div>
-    <div class="form-check form-switch mt-4">
-      <input id="personalizedAds" v-model="settings.personalizedAds" class="form-check-input" type="checkbox" />
-      <label for="personalizedAds">
-        {{ t('personalizedAds') }}
+  <div class="offcanvas-body settings-body">
+    <!-- Language: reloads the current page under the chosen locale -->
+    <div class="settings-group mb-3">
+      <label class="setting" for="setting-language">
+        <span class="setting-text">
+          <span class="setting-title">{{ t('language') }}</span>
+          <span class="setting-description">{{ t('languageText') }}</span>
+        </span>
+        <select id="setting-language" class="form-select setting-select" :value="locale" @change="changeLanguage">
+          <option v-for="language in languages" :key="language.locale" :value="language.locale" :lang="language.locale">
+            {{ language.name }}
+          </option>
+        </select>
       </label>
-      <div class="form-text">
-        {{ t('personalizedAdsText') }}
-      </div>
     </div>
-    <div class="d-grid mt-4">
-      <button class="btn btn-light" type="button" @click="resetSettings()">
-        <icon :icon="['fas', 'trash']" class="me-1" />
-        {{ t('reset') }}
-      </button>
+    <div class="settings-group">
+      <label v-for="item in items" :key="item.id" class="setting" :for="`setting-${item.id}`">
+        <span class="setting-text">
+          <span class="setting-title">{{ t(item.title) }}</span>
+          <span class="setting-description">{{ t(item.text) }}</span>
+        </span>
+        <span class="form-check form-switch">
+          <input
+            :id="`setting-${item.id}`"
+            v-model="settings[item.id]"
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+          >
+        </span>
+      </label>
     </div>
+  </div>
+  <div class="settings-footer">
+    <button class="settings-reset" type="button" @click="resetSettings()">
+      <icon :icon="['fas', 'trash']" />
+      {{ t('reset') }}
+    </button>
   </div>
 </template>
 
 <script lang="ts">
 import { defineComponent, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { SUPPORTED_LANGUAGES } from '~/i18n/locales';
 import { useSettingsStore } from '../stores/settings';
 
 export default defineComponent({
@@ -56,7 +71,7 @@ export default defineComponent({
   emits: ['change'],
 
   setup(_, { emit }): Record<string, any> {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const settings = useSettingsStore();
 
     watch(
@@ -65,10 +80,27 @@ export default defineComponent({
       { deep: true }
     );
 
-    return { t, settings };
+    // Order and labels of the switches (i18n keys below)
+    const items = [
+      { id: 'imperial', title: 'imperialUnits', text: 'imperialUnitsText' },
+      { id: 'model', title: 'modelData', text: 'modelDataText' },
+      { id: 'timezone', title: 'localTimeZone', text: 'localTimeZoneText' },
+      { id: 'personalizedAds', title: 'personalizedAds', text: 'personalizedAdsText' }
+    ] as const;
+
+    return { t, locale, settings, items, languages: SUPPORTED_LANGUAGES };
   },
 
   methods: {
+    /** Same page (incl. query) in another language; a full load, as messages are loaded per page */
+    changeLanguage(event: Event): void {
+      const target = (event.target as HTMLSelectElement).value;
+      if (target === this.locale) return;
+      const { pathname, search, hash } = window.location;
+      const path = pathname.replace(/^\/[a-z]{2}(?=\/|$)/, '') || '/';
+      window.location.assign(`/${target}${path === '/' ? '/' : path}${search}${hash}`);
+    },
+
     resetSettings(): void {
       window.localStorage.removeItem('settings');
       this.$router.go(0);
@@ -88,7 +120,9 @@ export default defineComponent({
     "localTimeZoneText": "Show hourly weather data in the local time zone of the respective weather station or place. Otherwise, hourly data is shown in Coordinated Universal Time (UTC).",
     "personalizedAds": "Personalized Ads",
     "personalizedAdsText": "Allow Meteostat to personalize content and show more relevant ads.",
-    "reset": "Reset"
+    "reset": "Reset",
+    "language": "Language",
+    "languageText": "Language of the Meteostat website."
   },
   "de": {
     "imperialUnits": "Imperiale Einheiten",
@@ -99,7 +133,9 @@ export default defineComponent({
     "localTimeZoneText": "Stündliche Wetterdaten in der lokalen Zeitzone der jeweiligen Wetterstation bzw. des Ortes anzeigen. Andernfalls werden stündliche Daten in koordinierter Weltzeit (UTC) angezeigt.",
     "personalizedAds": "Personalisierte Anzeigen",
     "personalizedAdsText": "Meteostat erlauben, Inhalte zu personalisieren und relevantere Werbung anzuzeigen.",
-    "reset": "Zurücksetzen"
+    "reset": "Zurücksetzen",
+    "language": "Sprache",
+    "languageText": "Sprache der Meteostat-Website."
   },
   "it": {
     "imperialUnits": "Unità imperiali",
@@ -110,7 +146,9 @@ export default defineComponent({
     "localTimeZoneText": "Mostra i dati meteo orari nel fuso orario locale della stazione meteo o del luogo. Altrimenti, i dati orari vengono mostrati nel tempo coordinato universale (UTC).",
     "personalizedAds": "Annunci personalizzati",
     "personalizedAdsText": "Consenti a Meteostat di personalizzare i contenuti e mostrare annunci più pertinenti.",
-    "reset": "Ripristina"
+    "reset": "Ripristina",
+    "language": "Lingua",
+    "languageText": "Lingua del sito web di Meteostat."
   },
   "es": {
     "imperialUnits": "Unidades imperiales",
@@ -121,7 +159,9 @@ export default defineComponent({
     "localTimeZoneText": "Muestra los datos meteorológicos horarios en la zona horaria local de la estación meteorológica o del lugar. De lo contrario, los datos horarios se muestran en tiempo universal coordinado (UTC).",
     "personalizedAds": "Anuncios personalizados",
     "personalizedAdsText": "Permite que Meteostat personalice el contenido y muestre anuncios más relevantes.",
-    "reset": "Restablecer"
+    "reset": "Restablecer",
+    "language": "Idioma",
+    "languageText": "Idioma del sitio web de Meteostat."
   },
   "nl": {
     "imperialUnits": "Imperiale eenheden",
@@ -132,7 +172,9 @@ export default defineComponent({
     "localTimeZoneText": "Toon uurgegevens in de lokale tijdzone van het betreffende weerstation of de plaats. Anders worden uurgegevens weergegeven in gecoördineerde wereldtijd (UTC).",
     "personalizedAds": "Gepersonaliseerde advertenties",
     "personalizedAdsText": "Sta Meteostat toe om inhoud te personaliseren en relevantere advertenties te tonen.",
-    "reset": "Herstellen"
+    "reset": "Herstellen",
+    "language": "Taal",
+    "languageText": "Taal van de Meteostat-website."
   },
   "fr": {
     "imperialUnits": "Unités impériales",
@@ -143,7 +185,9 @@ export default defineComponent({
     "localTimeZoneText": "Afficher les données météo horaires dans le fuseau horaire local de la station météo ou du lieu concerné. Sinon, les données horaires sont affichées en temps universel coordonné (UTC).",
     "personalizedAds": "Publicités personnalisées",
     "personalizedAdsText": "Autoriser Meteostat à personnaliser le contenu et à afficher des publicités plus pertinentes.",
-    "reset": "Réinitialiser"
+    "reset": "Réinitialiser",
+    "language": "Langue",
+    "languageText": "Langue du site web Meteostat."
   },
   "pt": {
     "imperialUnits": "Unidades imperiais",
@@ -154,7 +198,9 @@ export default defineComponent({
     "localTimeZoneText": "Mostrar os dados meteorológicos horários no fuso horário local da respetiva estação meteorológica ou local. Caso contrário, os dados horários são apresentados em Tempo Universal Coordenado (UTC).",
     "reset": "Repor",
     "personalizedAds": "Anúncios personalizados",
-    "personalizedAdsText": "Permitir que o Meteostat personalize o conteúdo e mostre anúncios mais relevantes."
+    "personalizedAdsText": "Permitir que o Meteostat personalize o conteúdo e mostre anúncios mais relevantes.",
+    "language": "Idioma",
+    "languageText": "Idioma do site da Meteostat."
   },
   "ru": {
     "imperialUnits": "Имперские единицы",
@@ -165,7 +211,173 @@ export default defineComponent({
     "localTimeZoneText": "Показывать почасовые данные в местном часовом поясе соответствующей метеостанции или места. В противном случае почасовые данные отображаются во всемирном координированном времени (UTC).",
     "personalizedAds": "Персонализированная реклама",
     "personalizedAdsText": "Разрешить Meteostat персонализировать контент и показывать более релевантную рекламу.",
-    "reset": "Сброс"
+    "reset": "Сброс",
+    "language": "Язык",
+    "languageText": "Язык сайта Meteostat."
   }
 }
 </i18n>
+
+<style lang="scss" scoped>
+@import '~/style/variables';
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
+.settings-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  color: var(--ms-ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+
+  svg {
+    color: var(--ms-subtle);
+    font-size: 0.95rem;
+  }
+}
+
+.settings-close {
+  display: grid;
+  margin-left: auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ms-muted);
+
+  &:hover {
+    background: var(--ms-surface-2);
+    color: var(--ms-ink);
+  }
+}
+
+.settings-body {
+  padding: 1.25rem;
+}
+
+/* One card, one row per switch */
+.settings-group {
+  overflow: hidden;
+  border: 1px solid var(--ms-border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.setting {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 0;
+  padding: 1rem;
+  cursor: pointer;
+  transition: background 0.15s;
+
+  & + & {
+    border-top: 1px solid var(--ms-border);
+  }
+
+  &:hover {
+    background: var(--ms-surface);
+  }
+}
+
+.setting-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.setting-title {
+  color: var(--ms-ink);
+  font-size: 0.925rem;
+  font-weight: 600;
+}
+
+.setting-description {
+  color: var(--ms-muted);
+  font-size: 0.825rem;
+  line-height: 1.5;
+}
+
+.setting-select {
+  flex-shrink: 0;
+  align-self: center;
+  width: auto;
+  min-width: 130px;
+  height: 38px;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-color: var(--ms-border);
+  border-radius: 10px;
+  color: var(--ms-text);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:focus {
+    border-color: rgba(var(--ms-primary-rgb), 0.55);
+    box-shadow: 0 0 0 4px rgba(var(--ms-primary-rgb), 0.12);
+  }
+}
+
+.form-switch {
+  flex-shrink: 0;
+  min-height: 0;
+  margin: 0.1rem 0 0;
+  padding: 0;
+
+  .form-check-input {
+    width: 2.5em;
+    height: 1.4em;
+    margin: 0;
+    border-color: var(--ms-border-strong);
+    background-color: var(--ms-surface-2);
+    cursor: pointer;
+
+    &:checked {
+      border-color: $primary;
+      background-color: $primary;
+    }
+
+    &:focus {
+      box-shadow: 0 0 0 4px rgba(var(--ms-primary-rgb), 0.15);
+    }
+  }
+}
+
+.settings-footer {
+  flex-shrink: 0;
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--ms-border);
+}
+
+.settings-reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 38px;
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ms-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.15s;
+
+  &:hover {
+    border-color: rgba($danger, 0.35);
+    background: rgba($danger, 0.05);
+    color: $danger;
+  }
+}
+</style>
