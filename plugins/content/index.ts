@@ -282,6 +282,33 @@ export default function contentPlugin(options: ContentOptions = {}): Plugin {
         res.setHeader('content-type', types[path.extname(file).toLowerCase()] ?? 'application/octet-stream');
         fs.createReadStream(file).pipe(res);
       });
+      // Files the build emits (raw Markdown, llms.txt, sitemap, feeds, data JSON), from memory
+      const emitted = new WeakMap<Content, Map<string, string | Uint8Array>>();
+      const fileTypes: Record<string, string> = {
+        '.md': 'text/markdown; charset=utf-8',
+        '.txt': 'text/plain; charset=utf-8',
+        '.xml': 'application/xml; charset=utf-8',
+        '.json': 'application/json; charset=utf-8'
+      };
+      s.middlewares.use(async (req, res, next) => {
+        // Module requests (e.g. /docs/overview.md?import for the page's own source file) share
+        // paths with the emitted files, so leave them to Vite
+        if ((req.url ?? '').includes('?') || req.headers['sec-fetch-dest'] === 'script') return next();
+        const url = decodeURI(req.url ?? '');
+        const type = fileTypes[path.extname(url)];
+        if (!type || !(url.startsWith('/docs/') || url === '/llms.txt')) return next();
+        const c = await content!;
+        let files = emitted.get(c);
+        if (!files) {
+          files = new Map();
+          emitAll(c, root, (fileName, source) => files!.set(`/${fileName}`, source));
+          emitted.set(c, files);
+        }
+        const file = files.get(url);
+        if (file === undefined) return next();
+        res.setHeader('content-type', type);
+        res.end(file);
+      });
       // SPA fallback for doc routes with dots (/docs/python/api/meteostat.Point)
       s.middlewares.use((req, _res, next) => {
         const url = (req.url ?? '').split('?')[0];
