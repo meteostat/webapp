@@ -72,7 +72,7 @@
               <span v-else class="text-muted">{{ t('$phrases.noData') }}</span>
             </h5>
             <div class="d-flex align-items-center">
-              <span v-if="kpi.value !== null" class="circle" :class="`circle-${kpi.color}`" />
+              <span class="circle" :class="kpi.value !== null ? `circle-${kpi.color}` : 'circle-none'" />
               <small class="card-text text-muted text-truncate" :title="kpi.label">{{ kpi.label }}</small>
             </div>
           </div>

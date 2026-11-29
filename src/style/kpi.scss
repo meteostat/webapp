@@ -39,6 +39,8 @@
     padding: 0 !important;
 
     h5 {
+      // Same height with a value or "No data", so the labels below line up
+      height: 1.75rem;
       overflow: hidden;
       margin-bottom: 0.3rem !important;
       color: var(--ms-ink);
@@ -92,6 +94,11 @@
     }
     &-tsun {
       background-color: rgb(253, 126, 20);
+    }
+
+    // No data: hollow, keeps the label aligned with the other tiles
+    &-none {
+      box-shadow: inset 0 0 0 1.5px var(--ms-border-strong);
     }
 
     &-gaps {

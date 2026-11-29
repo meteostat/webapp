@@ -23,8 +23,8 @@
             </template>
           </h5>
           <div class="d-flex align-items-center">
-            <span v-if="anyColData(tempCol)" class="circle circle-temp">
-              <span v-if="anyColGaps(tempCol)" class="circle-gaps" v-tooltip="t('$phrases.someDataMissing')" />
+            <span class="circle" :class="anyColData(tempCol) ? 'circle-temp' : 'circle-none'">
+              <span v-if="anyColData(tempCol) && anyColGaps(tempCol)" class="circle-gaps" v-tooltip="t('$phrases.someDataMissing')" />
             </span>
             <small class="card-text text-muted text-truncate">{{ t('$params.tavg') }}</small>
           </div>
@@ -54,8 +54,8 @@
             </template>
           </h5>
           <div class="d-flex align-items-center">
-            <span v-if="anyColData('prcp')" class="circle circle-prcp">
-              <span v-if="anyColGaps('prcp')" class="circle-gaps" v-tooltip="t('$phrases.someDataMissing')" />
+            <span class="circle" :class="anyColData('prcp') ? 'circle-prcp' : 'circle-none'">
+              <span v-if="anyColData('prcp') && anyColGaps('prcp')" class="circle-gaps" v-tooltip="t('$phrases.someDataMissing')" />
             </span>
             <small class="card-text text-muted text-truncate">{{ t('$params.prcp') }}</small>
           </div>
@@ -85,8 +85,8 @@
             </template>
           </h5>
           <div class="d-flex align-items-center">
-            <span v-if="anyColData('wspd')" class="circle circle-wspd">
-              <span v-if="anyColGaps('wspd')" class="circle-gaps" v-tooltip="t('$phrases.someDataMissing')" />
+            <span class="circle" :class="anyColData('wspd') ? 'circle-wspd' : 'circle-none'">
+              <span v-if="anyColData('wspd') && anyColGaps('wspd')" class="circle-gaps" v-tooltip="t('$phrases.someDataMissing')" />
             </span>
             <small class="card-text text-muted text-truncate">{{ t('$params.wspd') }}</small>
           </div>
@@ -114,8 +114,8 @@
             </template>
           </h5>
           <div class="d-flex align-items-center">
-            <span v-if="anyColData('pres')" class="circle circle-pres">
-              <span v-if="anyColGaps('pres')" class="circle-gaps" v-tooltip="t('$phrases.someDataMissing')" />
+            <span class="circle" :class="anyColData('pres') ? 'circle-pres' : 'circle-none'">
+              <span v-if="anyColData('pres') && anyColGaps('pres')" class="circle-gaps" v-tooltip="t('$phrases.someDataMissing')" />
             </span>
             <small class="card-text text-muted text-truncate">{{ t('$params.pres') }}</small>
           </div>
