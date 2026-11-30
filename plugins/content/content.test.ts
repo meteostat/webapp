@@ -10,11 +10,10 @@ import { renderMarkdown, type RenderContext } from './markdown.ts';
 import { AssetRegistry } from './assets.ts';
 import {
   devSiteRedirect,
-  docsRedirect,
   blogRedirect,
   COOKBOOK_REDIRECTS,
   BLOG_REDIRECTS,
-  DOCS_TO_APP
+  APP_PAGES
 } from '../../src/seo/redirects.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -31,7 +30,7 @@ function resolves(target: string): boolean {
   if (hash) return !!content.docsRendered.get(p)?.ids.has(hash);
   if (p === '/' || p === '/docs' || content.docsManifest.docs[p]) return true;
   // App pages that replaced docs pages (the worker adds the locale)
-  if (Object.values(DOCS_TO_APP).includes(p)) return true;
+  if (Object.values(APP_PAGES).includes(p)) return true;
   // Files emitted at build time
   return /^\/docs\/(parameters|providers|context7)\.json$|^\/docs\/llms\.txt$|^\/docs\/changelog\/\w+\/(rss|atom)\.xml$/.test(
     p
@@ -98,6 +97,8 @@ describe('legacy URLs', () => {
     expect(devSiteRedirect('/cookbook/python/location-input')).toBe('/docs/python/timeseries#location-input');
     expect(devSiteRedirect('/changelog/bulk/rss.xml')).toBe('/docs/changelog/bulk/rss.xml');
     expect(devSiteRedirect('/overview')).toBe('/docs');
+    expect(devSiteRedirect('/donate.html')).toBe('/donate');
+    expect(devSiteRedirect('/cookbook/python')).toBe('/docs/cookbook');
     expect(devSiteRedirect('/guide/')).toBe('/docs');
   });
 
@@ -114,24 +115,6 @@ describe('legacy URLs', () => {
       '/python/api/timeseries/fetch'
     ];
     expect(legacy.filter((p) => !resolves(devSiteRedirect(p)))).toEqual([]);
-  });
-});
-
-describe('moved docs pages', () => {
-  it('redirects the former overview page to the docs landing page', () => {
-    expect(docsRedirect('/docs/overview')).toBe('/docs');
-    expect(docsRedirect('/docs/donate')).toBe('/donate');
-    expect(devSiteRedirect('/donate.html')).toBe('/donate');
-    expect(docsRedirect('/docs/overview/')).toBe('/docs');
-    expect(docsRedirect('/docs/cookbook/python')).toBe('/docs/cookbook');
-    expect(docsRedirect('/docs/cookbook')).toBeUndefined();
-    expect(docsRedirect('/docs/cookbook/dwd-climate-data')).toBeUndefined();
-    expect(docsRedirect('/docs/examples')).toBe('/docs/cookbook');
-    expect(docsRedirect('/docs/examples/')).toBe('/docs/cookbook');
-    expect(docsRedirect('/docs/examples/dwd-climate-data')).toBe('/docs/cookbook/dwd-climate-data');
-    expect(docsRedirect('/docs/examplesx')).toBeUndefined();
-    expect(docsRedirect('/docs')).toBeUndefined();
-    expect(docsRedirect('/docs/python/overview')).toBeUndefined();
   });
 });
 

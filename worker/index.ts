@@ -29,7 +29,7 @@ import {
   SITE_URL
 } from '../src/seo/meta';
 import metaLabels from '../src/components/panels/Meta.i18n.json';
-import { devSiteRedirect, docsRedirect, blogRedirect } from '../src/seo/redirects';
+import { devSiteRedirect, blogRedirect } from '../src/seo/redirects';
 
 interface Env {
   ASSETS: Fetcher;
@@ -304,13 +304,6 @@ async function handleContent(request: Request, env: Env, url: URL): Promise<Resp
     url.pathname = url.pathname.replace(/\/+$/, '');
     return redirect(url, 301);
   }
-  const moved = docsRedirect(url.pathname);
-  // App pages need a locale, negotiated in the same hop (302, since it depends on the visitor)
-  if (moved && !moved.startsWith('/docs')) {
-    return redirect(new URL(`/${negotiateLocale(request)}${moved}`, url), 302, { vary: 'Accept-Language' });
-  }
-  if (moved) return redirect(new URL(moved, url), 301);
-
   const isHead = request.method === 'HEAD';
   const path = decodeURIComponent(url.pathname);
 

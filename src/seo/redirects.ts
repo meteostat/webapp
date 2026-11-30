@@ -54,6 +54,8 @@ export function blogRedirect(rest: string): string {
 /** VuePress-era docs (before Docusaurus) → current docs paths (without /docs prefix) */
 const LEGACY_PATHS: Record<string, string> = {
   '/guide': '',
+  // Docusaurus overview, now the docs landing page
+  '/overview': '',
   '/sources': '/providers',
   '/bulk': '/data/bulk',
   '/bulk/hourly': '/data/bulk/hourly',
@@ -86,14 +88,8 @@ const LEGACY_PREFIXES: [string, string][] = [
   ['/python/api/timeseries/', '/python/api/meteostat.TimeSeries']
 ];
 
-/** Docs pages that moved within /docs (paths without the /docs prefix) */
-const MOVED_DOCS: Record<string, string> = {
-  // The overview became the docs landing page
-  '/overview': ''
-};
-
-/** Docs pages replaced by an app page (paths without /docs → app path without locale) */
-export const DOCS_TO_APP: Record<string, string> = {
+/** Former docs pages that are now app pages (dev.meteostat.net path → app path without locale) */
+export const APP_PAGES: Record<string, string> = {
   // Duplicated the app's donate page
   '/donate': '/donate'
 };
@@ -116,30 +112,11 @@ export function devSiteRedirect(pathname: string): string {
   // Docusaurus tag pages only listed cookbook recipes
   if (p === '/tags' || p.startsWith('/tags/')) return '/docs/cookbook';
   if (COOKBOOK_REDIRECTS[p]) return COOKBOOK_REDIRECTS[p];
-  if (DOCS_TO_APP[p]) return DOCS_TO_APP[p];
+  if (APP_PAGES[p]) return APP_PAGES[p];
   if (LEGACY_PATHS[p] !== undefined) p = LEGACY_PATHS[p];
-  else if (MOVED_DOCS[p] !== undefined) p = MOVED_DOCS[p];
   else {
     const prefix = LEGACY_PREFIXES.find(([from]) => p.startsWith(from));
     if (prefix) p = prefix[1];
   }
   return `/docs${p}`;
-}
-
-/**
- * Old paths under /docs: moved pages, pages replaced by an app page (returned without the
- * locale prefix, e.g. /donate), the former Examples section and the former cookbook's structure
- */
-export function docsRedirect(pathname: string): string | undefined {
-  const p = pathname.replace(/\/+$/, '');
-  const rest = p.slice('/docs'.length);
-  if (!p.startsWith('/docs/')) return undefined;
-  if (DOCS_TO_APP[rest]) return DOCS_TO_APP[rest];
-  if (MOVED_DOCS[rest] !== undefined) return `/docs${MOVED_DOCS[rest]}`;
-  // The Examples section was renamed to Cookbook
-  const examples = rest.match(/^\/examples(\/.*)?$/);
-  if (examples) return `/docs/cookbook${examples[1] ?? ''}`;
-  // Recipes of the former cookbook (/docs/cookbook/python/…), unless that's the current page
-  const recipe = COOKBOOK_REDIRECTS[rest];
-  return recipe && recipe !== p ? recipe : undefined;
 }
