@@ -61,7 +61,7 @@
       </div>
       <i18n-t keypath="$legal" tag="small">
         <template #legal>
-          <a href="/docs/legal">
+          <a href="/docs/imprint">
             {{ t('legalDisclosure') }}
           </a>
         </template>
@@ -177,7 +177,7 @@ footer ul a > i {
     "aboutMeteostat": "About Meteostat",
     "developers": "Developers",
     "language": "Language",
-    "legalDisclosure": "Legal Disclosure",
+    "legalDisclosure": "Imprint",
     "privacy": "Privacy",
     "sources": "sources",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",

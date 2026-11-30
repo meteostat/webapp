@@ -105,7 +105,7 @@ const appRoutes: RouteRecordRaw[] = [
     // Imprint and privacy policy moved to the docs (the worker answers these with a 301)
     path: ':page(legal|privacy)',
     name: 'Legal',
-    redirect: (to) => `/docs/${to.params.page}`
+    redirect: (to) => `/docs/${to.params.page === 'legal' ? 'imprint' : to.params.page}`
   },
   {
     path: ':pathMatch(.*)*',
