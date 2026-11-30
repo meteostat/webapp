@@ -5,7 +5,7 @@
   // Sticky section bar under the main navbar (docs, station and place pages)
   --subbar-height: 52px;
   --ms-primary: #{$primary};
-  --ms-primary-rgb: 6, 120, 190;
+  --ms-primary-rgb: #{red($primary)}, #{green($primary)}, #{blue($primary)};
   --ms-ink: #0f1b2d;
   --ms-text: #2b3442;
   --ms-muted: #5d6b7e;
