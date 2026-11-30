@@ -17,7 +17,6 @@
   "support": "Support",
   "documentation": "Documentatie",
   "help": "Help",
-  "archive": "Archief",
   "loading": "Laden",
   "avg": "Gem.",
   "max": "Max.",
@@ -25,7 +24,8 @@
   "$phrases": {
     "noData": "Geen gegevens",
     "someDataMissing": "Er ontbreken gegevens",
-    "showMore": "Meer tonen"
+    "loadError": "De gegevens konden niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
+    "retry": "Opnieuw proberen"
   },
   "$meteo": {
     "weather": "Weer",

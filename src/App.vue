@@ -1,28 +1,24 @@
 <template>
   <div class="d-flex flex-column h-100">
-    <!-- Loading Animation -->
-    <div class="loading-overlay d-none">
-      <div class="spinner-border text-primary" role="status" />
-    </div>
+    <!-- Loading: thin progress bar at the top, never blocks the page -->
+    <div class="loading-bar" aria-hidden="true" />
 
     <!-- Navbar -->
     <Navbar />
 
     <!-- Router View -->
     <main class="flex-shrink-0">
-      <router-view :key="$route.path" />
+      <!-- Docs keep their layout (sidebar, scroll position) across pages -->
+      <router-view :key="$route.path.startsWith('/docs') ? '/docs' : $route.path" />
     </main>
 
     <!-- Footer -->
     <Footer />
   </div>
-
-  <!-- Cookie Modal -->
-    <CookieModal v-if="!settings.returning" />
 </template>
 
 <script lang="ts">
-import { defineComponent, defineAsyncComponent } from 'vue';
+import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useHead } from '@unhead/vue';
 import { useSettingsStore } from '~/stores/settings';
@@ -30,18 +26,12 @@ import { appTitle, appDescription } from '~/seo/meta';
 import Navbar from './components/Navbar.vue';
 import Footer from './components/Footer.vue';
 
-/**
- * Async Components
- */
-const CookieModal = defineAsyncComponent(() => import('~/components/CookieModal.vue'));
-
 export default defineComponent({
   name: 'App',
 
   components: {
     Navbar,
-    Footer,
-    CookieModal
+    Footer
   },
 
   setup(): Record<string, any> {
@@ -49,7 +39,7 @@ export default defineComponent({
     const settings = useSettingsStore();
 
     // Persist settings app-wide. Components that change settings may be unmounted
-    // in the same tick (e.g. the cookie modal), so their own watchers can't be relied on.
+    // in the same tick, so their own watchers can't be relied on.
     settings.$subscribe((_mutation, state) => {
       window.localStorage.setItem('settings', JSON.stringify(state));
     });

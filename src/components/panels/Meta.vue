@@ -1,64 +1,64 @@
 <template>
-  <div class="card">
+  <div class="card meta-card">
     <ul class="list-group list-group-flush">
       <li class="list-group-item p-0">
         <Map :lat="data.location.latitude" :lon="data.location.longitude" />
       </li>
       <li v-if="data.country" class="list-group-item d-flex">
         {{ t('country') }}:
-        <span class="ms-auto d-flex align-items-center">{{ data.country }}</span>
+        <span class="meta-value ms-auto d-flex align-items-center">{{ data.country }}</span>
       </li>
       <li v-if="data.region" class="list-group-item d-flex">
         {{ t('region') }}:
-        <span class="ms-auto d-flex align-items-center">{{ data.region }}</span>
+        <span class="meta-value ms-auto d-flex align-items-center">{{ data.region }}</span>
       </li>
       <li class="list-group-item d-flex">
         {{ t('elevation') }}:
-        <span class="ms-auto d-flex align-items-center">{{ data.location.elevation }} m</span>
+        <span class="meta-value ms-auto d-flex align-items-center">{{ data.location.elevation }} m</span>
       </li>
       <li v-if="data.timezone" class="list-group-item d-flex">
         {{ t('timezone') }}:
-        <span class="ms-auto d-flex align-items-center">{{ data.timezone }}</span>
+        <span class="meta-value ms-auto d-flex align-items-center">{{ data.timezone }}</span>
       </li>
       <li class="list-group-item d-flex">
         {{ t('coordinates') }}:
-        <span class="ms-auto d-flex align-items-center">
+        <span class="meta-value ms-auto d-flex align-items-center">
           <a
             :href="`//www.google.com/maps/place/${data.location.latitude},${data.location.longitude}`"
             target="_blank"
-            class="text-dark"
+            class="meta-link"
           >
             {{ data.location.latitude }}, {{ data.location.longitude }}
           </a>
         </span>
       </li>
-      <li v-if="data.identifier" class="list-group-item bg-light">
-        <small class="fw-bold">{{ t('stationIdentifiers') }}</small>
+      <li v-if="data.identifier" class="list-group-item meta-heading">
+        <small>{{ t('stationIdentifiers') }}</small>
       </li>
       <li v-if="data.identifier" class="list-group-item d-flex">
         Meteostat:
-        <code class="badge bg-light text-dark border ms-auto d-flex align-items-center">{{ data.id }}</code>
+        <code class="meta-id ms-auto">{{ data.id }}</code>
       </li>
       <li v-if="data.identifier" class="list-group-item d-flex">
         {{ t('national') }}:
-        <code class="badge bg-light text-dark border ms-auto d-flex align-items-center">{{
+        <code class="meta-id ms-auto">{{
           data.identifier.national || '/'
         }}</code>
       </li>
       <li v-if="data.identifier" class="list-group-item d-flex">
         WMO:
-        <code class="badge bg-light text-dark border ms-auto d-flex align-items-center">{{
+        <code class="meta-id ms-auto">{{
           data.identifier.wmo || '/'
         }}</code>
       </li>
       <li v-if="data.identifier" class="list-group-item d-flex">
         ICAO:
-        <code class="badge bg-light text-dark border ms-auto d-flex align-items-center">{{
+        <code class="meta-id ms-auto">{{
           data.identifier.icao || '/'
         }}</code>
       </li>
-      <li v-if="data.inventory" class="list-group-item bg-light">
-        <small class="fw-bold">{{ t('inventory') }}</small>
+      <li v-if="data.inventory" class="list-group-item meta-heading">
+        <small>{{ t('inventory') }}</small>
       </li>
       <li v-if="data.inventory" class="list-group-item d-flex align-items-center">
         {{ t('hourly') }}:
@@ -68,10 +68,10 @@
               {{ format(parseISO(data.inventory.hourly.start), t('dateFormat')) }} -
               {{ format(parseISO(data.inventory.hourly.end), t('dateFormat')) }}
             </small>
-            <icon :icon="['fas', 'circle']" class="text-success ms-2" />
+            <span class="meta-dot ok ms-2" />
           </template>
           <template v-else>
-            <icon :icon="['fas', 'circle']" class="text-danger ms-auto" />
+            <span class="meta-dot none ms-auto" />
           </template>
         </span>
       </li>
@@ -83,26 +83,31 @@
               {{ format(parseISO(data.inventory.daily.start), t('dateFormat')) }} -
               {{ format(parseISO(data.inventory.daily.end), t('dateFormat')) }}
             </small>
-            <icon :icon="['fas', 'circle']" class="text-success ms-2" />
+            <span class="meta-dot ok ms-2" />
           </template>
           <template v-else>
-            <icon :icon="['fas', 'circle']" class="text-danger ms-auto" />
+            <span class="meta-dot none ms-auto" />
           </template>
         </span>
       </li>
-      <li class="list-group-item bg-light">
-        <small class="fw-bold">{{ t('nearbyStations') }}</small>
+      <li class="list-group-item meta-heading">
+        <small>{{ t('nearbyStations') }}</small>
+      </li>
+      <li v-if="stationsError" class="list-group-item d-flex align-items-center">
+        <span class="text-truncate">{{ t('$phrases.loadError') }}</span>
+        <button type="button" class="btn btn-light btn-sm ms-3 flex-shrink-0" @click="fetchStations">
+          {{ t('$phrases.retry') }}
+        </button>
       </li>
       <router-link
         v-for="station in stations"
         :key="station.id"
-        :to="`/station/${station.id}`"
+        :to="$lp(`/station/${station.id}`)"
         class="list-group-item list-group-item-action d-flex align-items-center"
       >
         <span class="text-truncate">{{ station.name }}</span>
         <span class="ms-auto text-nowrap">
-          <span v-if="!station.active" class="badge bg-secondary me-1">{{ t('archive') }}</span>
-          <code class="badge bg-light text-dark border ms-auto">
+          <code class="meta-id">
             {{ station.id }}
           </code>
         </span>
@@ -115,11 +120,12 @@
 import { useI18n } from 'vue-i18n';
 import { format, parseISO } from 'date-fns';
 import Map from './Map.vue';
+import { fetchJson } from '~/utils/api';
 
 export default {
   name: 'Meta',
 
-  emits: ['loaded'],
+  emits: ['loaded', 'error'],
 
   components: {
     Map
@@ -140,21 +146,129 @@ export default {
 
   data() {
     return {
-      stations: []
+      stations: [],
+      stationsError: false
     };
   },
 
-  async mounted() {
-    await fetch(
-      `${this.$api}/app/nearby?lat=${this.data.location.latitude}&lon=${this.data.location.longitude}&lang=${this.$locale}&limit=7`
-    )
-      .then((response) => response.json())
-      .then((data) => {
+  mounted() {
+    this.fetchStations();
+  },
+
+  methods: {
+    /** Nearby stations; place pages pick their station from this list */
+    async fetchStations(): Promise<void> {
+      this.stationsError = false;
+      try {
+        const data = await fetchJson(
+          `${this.$api}/app/nearby?lat=${this.data.location.latitude}&lon=${this.data.location.longitude}&lang=${this.$locale}&limit=7`
+        );
         this.stations = data.data;
         this.$emit('loaded', this.stations);
-      });
+      } catch {
+        this.stationsError = true;
+        this.$emit('error');
+      }
+    }
   }
 };
 </script>
 
 <i18n lang="json" src="./Meta.i18n.json"></i18n>
+
+<style lang="scss" scoped>
+@import '~/style/variables';
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
+.meta-card {
+  overflow: hidden;
+  border: 1px solid var(--ms-border);
+  border-radius: var(--ms-radius-lg);
+  background: #fff;
+  box-shadow: var(--ms-shadow-sm);
+
+  .list-group-item {
+    padding: 0.6rem 1.1rem;
+    border-color: var(--ms-border);
+    color: var(--ms-muted);
+    font-size: 0.875rem;
+  }
+
+  .list-group-item-action {
+    color: var(--ms-text);
+
+    &:hover {
+      background: var(--ms-surface);
+      color: var(--ms-ink);
+    }
+  }
+}
+
+.meta-value {
+  color: var(--ms-ink);
+  font-weight: 500;
+}
+
+.meta-link {
+  color: var(--ms-ink);
+  text-decoration: none;
+
+  &:hover {
+    color: $primary;
+  }
+}
+
+/* Group labels (identifiers, availability, nearby stations) */
+.meta-card .meta-heading {
+  padding-top: 1rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 0;
+
+  small {
+    color: var(--ms-subtle);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  + .list-group-item {
+    border-top: 0;
+  }
+}
+
+.meta-id {
+  display: inline-block;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 5px;
+  background: var(--ms-surface);
+  color: var(--ms-text);
+  font-family: var(--ms-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+
+
+.meta-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  vertical-align: middle;
+
+  &.ok {
+    background: $success;
+    box-shadow: 0 0 0 3px rgba($success, 0.15);
+  }
+
+  &.none {
+    background: $danger;
+    box-shadow: 0 0 0 3px rgba($danger, 0.15);
+  }
+}
+</style>

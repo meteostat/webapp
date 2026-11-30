@@ -55,6 +55,10 @@ const tsScales = (labels: Array<string>, scaleLabel: string): any => {
     x: {
       type: 'time',
       offset: false,
+      // Dates need no axis title (titles are on by default, which would leave an empty row)
+      title: {
+        display: false
+      },
       time: {
         unit: timeUnit,
         tooltipFormat: timeFormat

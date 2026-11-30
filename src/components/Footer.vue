@@ -3,23 +3,18 @@
     <div class="container-fluid p-3 p-md-5">
       <ul class="d-md-flex align-items-center text-center flex-wrap pb-4 m-0">
         <li class="d-inline-block">
-          <router-link to="/about">
+          <router-link :to="$lp('/about')">
             {{ t('aboutMeteostat') }}
           </router-link>
         </li>
         <li class="d-inline-block ms-3">
-          <a href="https://dev.meteostat.net">
-            {{ t('developers') }}
-          </a>
-        </li>
-        <li class="d-inline-block ms-3">
-          <router-link to="/blog">
-            {{ t('blog') }}
+          <router-link to="/docs">
+            {{ t('documentation') }}
           </router-link>
         </li>
         <li class="d-block mt-3 my-md-0 ms-md-4">
           <router-link
-            to="/support"
+            :to="$lp('/support')"
             tag="button"
             class="btn btn-light bg-transparent btn-sm border w-100"
             data-toggle="modal"
@@ -66,16 +61,27 @@
       </div>
       <i18n-t keypath="$legal" tag="small">
         <template #legal>
-          <a :href="t('$legalLink')">
+          <a href="/docs/imprint">
             {{ t('legalDisclosure') }}
           </a>
         </template>
         <template #privacy>
-          <a :href="t('$privacyLink')">
+          <a href="/docs/privacy">
             {{ t('privacy') }}
           </a>
         </template>
       </i18n-t>
+      <!-- Only where Google's consent message applies (EEA, UK, CH) -->
+      <small v-if="consentApplies">
+        ·
+        <button
+          type="button"
+          class="footer-link"
+          @click="showConsentSettings"
+        >
+          {{ t('privacySettings') }}
+        </button>
+      </small>
       <br />
       <i18n-t keypath="$sources" tag="small">
         <template #noaa>
@@ -88,9 +94,9 @@
           <a href="https://weather.gc.ca/" target="_blank" rel="noreferrer nofollow">Environment Canada</a>
         </template>
         <template #sources>
-          <a href="https://dev.meteostat.net/providers">
+          <router-link to="/docs/providers">
             {{ t('sources') }}
-          </a>
+          </router-link>
         </template>
       </i18n-t>
     </div>
@@ -98,12 +104,13 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, computed, Ref } from 'vue';
+import { defineComponent, ref, computed, onMounted, Ref } from 'vue';
 import { useRouter, useRoute, RouteLocationNormalizedLoaded } from 'vue-router';
 import { useHead } from '@unhead/vue';
 import { useI18n } from 'vue-i18n';
 import { SUPPORTED_LANGUAGES } from '~/i18n/locales';
 import { alternateLinks } from '~/seo/meta';
+import { onConsentApplies, showConsentSettings } from '~/utils/consent';
 
 export default defineComponent({
   name: 'Footer',
@@ -118,13 +125,15 @@ export default defineComponent({
     const lang = languages.filter((l) => l.locale === locale.value)[0];
 
     // Translateable routes
-    const translateableRoutes = ['Home', 'Station', 'Place', 'Blog', 'Patrons', 'Donate', 'About', 'Support'];
+    const translateableRoutes = ['Home', 'Station', 'Place', 'Patrons', 'Donate', 'About', 'Support'];
 
     // Current router path
     let path: Ref<string | null> = ref(null);
 
     const updatePath = (to: RouteLocationNormalizedLoaded) => {
-      path.value = translateableRoutes.includes(String(to.name)) ? String(to.path) : null;
+      path.value = translateableRoutes.includes(String(to.name))
+        ? String(to.path).replace(/^\/[a-z]{2}(?=\/|$)/, '') || '/'
+        : null;
     };
 
     router.beforeEach(updatePath);
@@ -140,7 +149,11 @@ export default defineComponent({
       link: computed(() => (path.value !== null ? alternateLinks(path.value === '/' ? '' : path.value) : []))
     });
 
-    return { t, lang, languages, i18nLink };
+    // Link to change the ad consent (client-only, known once Google's consent script has loaded)
+    const consentApplies = ref(false);
+    onMounted(() => onConsentApplies(() => (consentApplies.value = true)));
+
+    return { t, lang, languages, i18nLink, consentApplies, showConsentSettings };
   }
 });
 </script>
@@ -160,8 +173,18 @@ footer a {
   color: $dark;
 }
 
-footer a:hover {
+footer a:hover,
+footer .footer-link:hover {
   color: $blue;
+}
+
+// Button that looks like the footer links
+footer .footer-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  color: $dark;
 }
 
 footer ul {
@@ -177,18 +200,18 @@ footer ul a > i {
 <i18n>
 {
   "en": {
+    "privacySettings": "Privacy settings",
     "aboutMeteostat": "About Meteostat",
     "developers": "Developers",
     "language": "Language",
-    "legalDisclosure": "Legal Disclosure",
+    "legalDisclosure": "Imprint",
     "privacy": "Privacy",
     "sources": "sources",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Weather data provided by {noaa}, {dwd} and {ec}. Learn more about our {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Weather data provided by {noaa}, {dwd} and {ec}. Learn more about our {sources}."
   },
   "de": {
+    "privacySettings": "Datenschutz-Einstellungen",
     "aboutMeteostat": "Über Meteostat",
     "developers": "Entwickler",
     "language": "Sprache",
@@ -196,23 +219,21 @@ footer ul a > i {
     "privacy": "Datenschutz",
     "sources": "Quellen",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Wetterdaten bereitgestellt von {noaa}, {dwd} und {ec}. Erfahren Sie mehr über unsere {sources}.",
-    "$legalLink": "/de/legal",
-    "$privacyLink": "/de/privacy"
+    "$sources": "Wetterdaten bereitgestellt von {noaa}, {dwd} und {ec}. Erfahren Sie mehr über unsere {sources}."
   },
   "it": {
+    "privacySettings": "Impostazioni privacy",
     "aboutMeteostat": "Informazioni su Meteostat",
     "developers": "Sviluppatori",
     "language": "Lingua",
     "legalDisclosure": "Note legali",
     "privacy": "Privacy",
     "sources": "fonti",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
     "$sources": "Dati meteo forniti da {noaa}, {dwd} e {ec}. Scopri di più sulle nostre {sources}."
   },
   "es": {
+    "privacySettings": "Configuración de privacidad",
     "aboutMeteostat": "Acerca de Meteostat",
     "developers": "Desarrolladores",
     "language": "Idioma",
@@ -220,11 +241,10 @@ footer ul a > i {
     "privacy": "Privacidad",
     "sources": "fuentes",
     "$sources": "Datos meteorológicos proporcionados por {noaa}, {dwd} y {ec}. Más información sobre nuestras {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}."
   },
   "nl": {
+    "privacySettings": "Privacy-instellingen",
     "aboutMeteostat": "Over Meteostat",
     "developers": "Ontwikkelaars",
     "language": "Taal",
@@ -232,11 +252,10 @@ footer ul a > i {
     "privacy": "Privacy",
     "sources": "bronnen",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Weergegevens verstrekt door {noaa}, {dwd} en {ec}. Meer informatie over onze {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Weergegevens verstrekt door {noaa}, {dwd} en {ec}. Meer informatie over onze {sources}."
   },
   "fr": {
+    "privacySettings": "Paramètres de confidentialité",
     "aboutMeteostat": "À propos de Meteostat",
     "developers": "Développeurs",
     "language": "Langue",
@@ -244,11 +263,10 @@ footer ul a > i {
     "privacy": "Confidentialité",
     "sources": "sources",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Données météorologiques fournies par {noaa}, {dwd} et {ec}. En savoir plus sur nos {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Données météorologiques fournies par {noaa}, {dwd} et {ec}. En savoir plus sur nos {sources}."
   },
   "pt": {
+    "privacySettings": "Definições de privacidade",
     "aboutMeteostat": "Sobre o Meteostat",
     "developers": "Programadores",
     "language": "Idioma",
@@ -256,11 +274,10 @@ footer ul a > i {
     "privacy": "Privacidade",
     "sources": "fontes",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Dados meteorológicos fornecidos por {noaa}, {dwd} e {ec}. Saiba mais sobre as nossas {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Dados meteorológicos fornecidos por {noaa}, {dwd} e {ec}. Saiba mais sobre as nossas {sources}."
   },
   "ru": {
+    "privacySettings": "Настройки конфиденциальности",
     "aboutMeteostat": "О Meteostat",
     "developers": "Разработчики",
     "language": "Язык",
@@ -268,9 +285,7 @@ footer ul a > i {
     "privacy": "Конфиденциальность",
     "sources": "источниках",
     "$legal": "Copyright © Meteostat. {legal} & {privacy}.",
-    "$sources": "Погодные данные предоставлены {noaa}, {dwd} и {ec}. Узнайте больше о наших {sources}.",
-    "$legalLink": "/en/legal",
-    "$privacyLink": "/en/privacy"
+    "$sources": "Погодные данные предоставлены {noaa}, {dwd} и {ec}. Узнайте больше о наших {sources}."
   }
 }
 </i18n>

@@ -18,6 +18,8 @@ jobs:
         run: npm ci
       - name: Type-check edge worker
         run: npm run typecheck:worker
+      - name: Test
+        run: npm test
       - name: Build SPA
         run: npm run build
         env:

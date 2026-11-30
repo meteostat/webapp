@@ -158,7 +158,7 @@ export default defineComponent({
 
 .bg-donate {
   background-color: $primary;
-  background: url('/assets/pattern-1.svg') center center;
+  background: url('/assets/images/pattern-1.svg') center center;
   background-size: cover;
 }
 

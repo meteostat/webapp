@@ -8,7 +8,13 @@
       <Ad slot-id="3216865845" />
     </div>
 
-    <div id="sections" class="mt-3">
+    <!-- Table view -->
+    <Section v-if="view === 'table'" id="details" :title="t('details')">
+      <Table :data="data" />
+    </Section>
+
+    <!-- Chart view -->
+    <div v-else id="sections" class="mt-3">
       <!-- Temperature Chart -->
       <Section
         v-if="anyColData('tavg') || anyColData('tmin') || anyColData('tmax')"
@@ -40,22 +46,19 @@
     </div>
   </template>
 
+  <!-- Request failed -->
+  <LoadError v-else-if="error" class="mt-3" @retry="fetchData" />
+
   <!-- No Data -->
   <template v-else-if="meta.generated">
     <NoData />
   </template>
 
   <!-- Update Time -->
-  <div v-if="meta.generated" class="mt-3 mt-md-4 text-muted text-end">
+  <div v-if="meta.generated" class="dash-updated">
     {{ t('updated') }}: {{ format(parseISO(meta.generated), t('dateTimeFormat')) }} UTC
   </div>
 
-  <!-- Details Table -->
-  <div id="details-modal" class="modal fade" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-details">
-      <Table v-if="loadDetails" :data="data" />
-    </div>
-  </div>
 
   <!-- Export Modal -->
   <div id="export-modal" class="modal fade" tabindex="-1" aria-hidden="true">
@@ -78,6 +81,7 @@ import Section from '../Section.vue';
 import Chart from '../../charts/Chart.vue';
 import { tsTooltips, tsPointRadius, tsScales } from '../../charts/timeseries.config';
 import Ad from '~/components/Ad.vue';
+import { fetchJson } from '~/utils/api';
 
 /**
  * Async Components
@@ -85,6 +89,7 @@ import Ad from '~/components/Ad.vue';
 const Export = defineAsyncComponent(() => import('../Export.vue'));
 const Table = defineAsyncComponent(() => import('../tables/Daily.vue'));
 const NoData = defineAsyncComponent(() => import('../../alerts/NoData.vue'));
+const LoadError = defineAsyncComponent(() => import('../../alerts/LoadError.vue'));
 
 /**
  * Component Definition
@@ -99,6 +104,7 @@ export default defineComponent({
     Chart,
     Table,
     NoData,
+    LoadError,
     Ad
   },
 
@@ -133,9 +139,9 @@ export default defineComponent({
       type: Boolean,
       default: false
     },
-    loadDetails: {
-      type: Boolean,
-      default: false
+    view: {
+      type: String,
+      default: 'charts'
     }
   },
 
@@ -164,6 +170,7 @@ export default defineComponent({
   data() {
     return {
       meta: {},
+      error: false,
       data: []
     };
   },
@@ -448,27 +455,23 @@ export default defineComponent({
         url += '&units=imperial';
       }
       // Get data
-      await fetch(`${url}&start=${this.range[0]}&end=${this.range[1]}`)
-        // Convert to JSON
-        .then((response) => response.json())
-        .then((data) => {
-          this.meta = data.meta;
-          this.data = data.data;
-        })
-        // Finish loading
-        .finally(() => {
-          // Finish loading state
-          this.$loaded('daily');
-          // Emit event
-          this.$emit('loaded', this.data.length);
-        });
+      this.error = false;
+      try {
+        const data = await fetchJson(`${url}&start=${this.range[0]}&end=${this.range[1]}`);
+        this.meta = data.meta;
+        this.data = data.data;
+      } catch {
+        // Don't keep showing the previous range's data
+        this.meta = {};
+        this.data = [];
+        this.error = true;
+      } finally {
+        this.$loaded('daily');
+        // After rendering: the page reads the new sections for its section bar
+        await this.$nextTick();
+        this.$emit('loaded', this.data?.length ?? 0);
+      }
     }
   }
 });
 </script>
-
-<style lang="scss" scoped>
-.modal-dialog-details {
-  max-width: 960px;
-}
-</style>

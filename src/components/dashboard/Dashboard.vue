@@ -1,52 +1,64 @@
 <template>
   <!-- Toolbar -->
   <div class="toolbar">
-    <div class="btn-group" role="group">
-      <!-- Slot: toolbar-buttons -->
-      <slot name="toolbarButtons" />
-      <!-- Export Button -->
+    <!-- View: charts or table -->
+    <div class="view-switch" role="group" :aria-label="t('view')">
       <button
-        class="btn btn-light"
         type="button"
-        data-bs-toggle="modal"
-        data-bs-target="#export-modal"
-        :disabled="!dataCount"
-        @click="loadExport = true"
+        class="view-switch-option"
+        :class="{ active: view === 'charts' }"
+        :aria-pressed="view === 'charts'"
+        @click="setView('charts')"
       >
-        <icon :icon="['fas', 'download']" />
-        <span class="d-none d-xxl-inline ms-2">{{ t('export') }}</span>
+        <icon :icon="['fas', 'chart-line']" />
+        <span class="d-none d-md-inline">{{ t('charts') }}</span>
       </button>
-      <!-- Details Table Button -->
       <button
-        class="btn btn-light me-1"
         type="button"
-        data-bs-toggle="modal"
-        data-bs-target="#details-modal"
-        aria-controls="details-modal"
+        class="view-switch-option"
+        :class="{ active: view === 'table' }"
+        :aria-pressed="view === 'table'"
         :disabled="!dataCount"
-        @click="loadDetails = true"
+        @click="setView('table')"
       >
         <icon :icon="['fas', 'table']" />
-        <span class="d-none d-xxl-inline ms-2">{{ t('details') }}</span>
+        <span class="d-none d-md-inline">{{ t('table') }}</span>
       </button>
     </div>
-    <div class="ms-auto">
-      <!-- Date Range Button -->
-      <button
-        v-if="range.start"
-        class="btn btn-light px-4 px-md-3"
-        type="button"
-        data-bs-toggle="offcanvas"
-        data-bs-target="#dateRange"
-        aria-controls="dateRange"
-      >
-        <icon :icon="['fas', 'calendar-alt']" />
-        <span class="d-none d-md-inline ms-2">
-          {{ format(range.start, t('dateFormat')) }} - {{ format(range.end, t('dateFormat')) }}
-        </span>
-      </button>
+    <!-- Slot: toolbar-buttons (place pages: station picker) -->
+    <div class="toolbar-extra ms-2">
+      <slot name="toolbarButtons" />
     </div>
+    <!-- Export Button -->
+    <button
+      class="btn btn-light ms-auto"
+      type="button"
+      data-bs-toggle="modal"
+      data-bs-target="#export-modal"
+      :disabled="!dataCount"
+      @click="loadExport = true"
+    >
+      <icon :icon="['fas', 'download']" />
+      <span class="d-none d-md-inline ms-2">{{ t('export') }}</span>
+    </button>
   </div>
+
+  <!-- Date Range Button: shown on the right of the sub-navbar (LocationNavbar) -->
+  <Teleport defer to="#location-bar-actions">
+    <button
+      v-if="range.start"
+      class="btn btn-light date-range-button"
+      type="button"
+      data-bs-toggle="offcanvas"
+      data-bs-target="#dateRange"
+      aria-controls="dateRange"
+    >
+      <icon :icon="['fas', 'calendar-alt']" />
+      <span class="d-none d-md-inline ms-2">
+        {{ format(range.start, t('dateFormat')) }} - {{ format(range.end, t('dateFormat')) }}
+      </span>
+    </button>
+  </Teleport>
 
   <!-- Help Modal -->
   <Help :text="t('$manual')" />
@@ -64,7 +76,7 @@
         :tz="tz"
         :normals="normals"
         :load-export="loadExport"
-        :load-details="loadDetails"
+        :view="view"
         @loaded="onLoaded"
       />
     </template>
@@ -79,7 +91,7 @@
         :range="[format(range.start, 'yyyy-MM-dd'), format(range.end, 'yyyy-MM-dd')]"
         :normals="normals"
         :load-export="loadExport"
-        :load-details="loadDetails"
+        :view="view"
         @loaded="onLoaded"
       />
     </template>
@@ -90,18 +102,10 @@
     </div>
 
     <!-- Climate Data -->
-    <section id="climate" ref="climate">
-      <div class="card card-full-width mt-3 mt-md-4 p-3 bg-light rounded">
-        <div class="card-header card-header-main px-0 rounded-0 bg-transparent">
-          <h2 class="card-header-title lead">
-            {{ t('climate') }}
-          </h2>
-        </div>
-        <div class="card-body px-0">
-          <Climate :normals="normals" :key="`${station}-${normals?.length}`" />
-        </div>
-      </div>
-    </section>
+    <Section id="climate" :title="t('climate')">
+      <LoadError v-if="normalsError" @retry="fetchNormalsData" />
+      <Climate v-else :key="`${station}-${normals?.length}`" :normals="normals" />
+    </Section>
   </div>
 
   <!-- Date Range Offcanvas -->
@@ -112,93 +116,44 @@
       </h5>
       <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" :aria-label="t('close')" />
     </div>
-    <div class="offcanvas-body">
-        <DatePicker
-          ref="calendar"
-          v-model="range"
-          show-weeknumbers="right"
-          :locale="t('locale')"
-          color="gray"
-          :attributes="pickerAttrs"
-          is-range
-          expanded
-          :max-date="addDays(new Date(), 7)"
-        />
-      <div class="container p-0 mt-4">
-        <div class="row row-cols-3 g-1 text-center">
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[0], suggestions[0])"
-            >
-              {{ t('today') }}
-            </a>
-          </div>
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[1], suggestions[1])"
-            >
-              {{ t('yesterday') }}
-            </a>
-          </div>
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[2][0], suggestions[2][1])"
-            >
-              {{ t('lastWeek') }}
-            </a>
-          </div>
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[3][0], suggestions[3][1])"
-            >
-              {{ t('lastMonth') }}
-            </a>
-          </div>
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[4][0], suggestions[4][1])"
-            >
-              {{ format(suggestions[4][0], 'MMM yyyy') }}
-            </a>
-          </div>
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[5][0], suggestions[5][1])"
-            >
-              {{ format(suggestions[5][0], 'MMM yyyy') }}
-            </a>
-          </div>
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[6][0], suggestions[6][1])"
-            >
-              {{ format(suggestions[6][0], 'MMM yyyy') }}
-            </a>
-          </div>
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[7][0], suggestions[7][1])"
-            >
-              {{ format(suggestions[7][0], 'yyyy') }}
-            </a>
-          </div>
-          <div class="col">
-            <a
-              class="d-flex align-items-center justify-content-center bg-light p-2 h-100"
-              @click="setRange(suggestions[8][0], suggestions[8][1])"
-            >
-              {{ format(suggestions[8][0], 'yyyy') }}
-            </a>
+    <div class="offcanvas-body date-range-body">
+      <!-- Selected range -->
+      <div class="date-range-summary">
+        <icon :icon="['fas', 'calendar-alt']" />
+        <div>
+          <div class="date-range-summary-dates">{{ rangeLabel }}</div>
+          <div class="date-range-summary-meta">
+            {{ t('$days', rangeDays) }} · {{ mode === 'hourly' ? t('hourlyData') : t('dailyData') }}
           </div>
         </div>
+      </div>
+
+      <!-- Calendar -->
+      <DatePicker
+        ref="calendar"
+        v-model.range="range"
+        class="date-range-calendar"
+        show-weeknumbers="right"
+        :locale="t('locale')"
+        color="blue"
+        :attributes="pickerAttrs"
+        expanded
+        borderless
+        :max-date="addDays(new Date(), 7)"
+      />
+
+      <!-- Quick options -->
+      <div class="date-range-options">
+        <button
+          v-for="option in quickRanges"
+          :key="option.label"
+          type="button"
+          class="date-range-option"
+          :class="{ active: isActiveRange(option.start, option.end) }"
+          @click="setRange(option.start, option.end)"
+        >
+          {{ option.label }}
+        </button>
       </div>
     </div>
   </div>
@@ -226,6 +181,9 @@ import {
 } from 'date-fns';
 import { useSettingsStore } from '~/stores/settings';
 import Help from '~/components/Help.vue';
+import Section from '~/components/dashboard/Section.vue';
+import LoadError from '~/components/alerts/LoadError.vue';
+import { fetchJson } from '~/utils/api';
 import Ad from '~/components/Ad.vue';
 
 /**
@@ -241,6 +199,8 @@ export default defineComponent({
   emits: ['loaded'],
 
   components: {
+    Section,
+    LoadError,
     Help,
     Hourly,
     Daily,
@@ -304,7 +264,6 @@ export default defineComponent({
   data(): Record<string, any> {
     return {
       loadExport: false,
-      loadDetails: false,
       dataCount: 0,
       range: this.getRangeFromQuery(),
       pickerAttrs: [
@@ -318,6 +277,7 @@ export default defineComponent({
         }
       ],
       normals: null,
+      normalsError: false,
       suggestions: [
         // Today
         new Date(),
@@ -356,10 +316,45 @@ export default defineComponent({
       } else {
         return 'daily';
       }
+    },
+
+    /** Selected range, localized (e.g. "Nov 15 – 22, 2026") */
+    rangeLabel(): string {
+      if (!this.range?.start) return '';
+      const formatter = new Intl.DateTimeFormat(this.$locale, { dateStyle: 'medium' });
+      return formatter.formatRange(this.range.start, this.range.end);
+    },
+
+    rangeDays(): number {
+      return this.range?.start ? differenceInDays(this.range.end, this.range.start) + 1 : 0;
+    },
+
+    /** Quick options of the date range panel */
+    quickRanges(): Array<{ label: string; start: Date; end: Date }> {
+      const [today, yesterday, lastWeek, lastMonth, ...rest] = this.suggestions;
+      const month = new Intl.DateTimeFormat(this.$locale, { month: 'short', year: 'numeric' });
+      const range = (label: string, [start, end]: Array<Date>) => ({ label, start, end });
+      return [
+        range(this.t('today'), [today, today]),
+        range(this.t('yesterday'), [yesterday, yesterday]),
+        range(this.t('lastWeek'), lastWeek),
+        range(this.t('lastMonth'), lastMonth),
+        ...rest.slice(0, 3).map((r: Array<Date>) => range(month.format(r[0]), r)),
+        ...rest.slice(3).map((r: Array<Date>) => range(String(r[0].getFullYear()), r))
+      ];
+    },
+
+    view(): 'charts' | 'table' {
+      return this.$route.query.view === 'table' ? 'table' : 'charts';
     }
   },
 
   watch: {
+    // The sections changed: let the page rebuild the section bar
+    view(): void {
+      this.$nextTick(() => this.$emit('loaded'));
+    },
+
     range(): void {
       // Set URL parameter
       if (['Station', 'Place'].includes(this.$route.name as string)) {
@@ -368,8 +363,6 @@ export default defineComponent({
         });
         // Hide offcanvas
         this.$bs.Offcanvas.default.getInstance(this.$refs.dateRange)?.hide();
-        // Hide sub navbar menu
-        this.$bs.Collapse.default.getInstance(this.$refs.subnav)?.hide();
       }
     },
 
@@ -417,11 +410,12 @@ export default defineComponent({
         url += '&units=imperial';
       }
       // Fetch data
-      await fetch(url)
-        .then((response) => response.json())
-        .then((data) => {
-          this.normals = data.data;
-        });
+      this.normalsError = false;
+      try {
+        this.normals = (await fetchJson(url)).data;
+      } catch {
+        this.normalsError = true;
+      }
     },
 
     getUpdatedQuery(): any {
@@ -444,6 +438,13 @@ export default defineComponent({
       return { start, end };
     },
 
+    isActiveRange(start: Date, end: Date): boolean {
+      return (
+        this.range?.start?.toDateString() === start.toDateString() &&
+        this.range?.end?.toDateString() === end.toDateString()
+      );
+    },
+
     setRange(start: Date, end: Date): void {
       // Change range
       this.range = {
@@ -452,6 +453,12 @@ export default defineComponent({
       };
       // Change calendar month
       (this.$refs as any).calendar?.move(start);
+    },
+
+    /** Switch between charts and table; the view is kept in the URL (?view=table) */
+    setView(view: 'charts' | 'table'): void {
+      if (view === this.view) return;
+      this.$router.replace({ query: { ...this.$route.query, view: view === 'table' ? 'table' : undefined } });
     },
 
     onLoaded(dataCount: number): void {
@@ -466,13 +473,207 @@ export default defineComponent({
 @import 'bootstrap/scss/functions';
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/mixins';
+@import '~/style/variables';
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
 @import '~/style/toolbar.scss';
 
-.card-full-width {
-  @include media-breakpoint-down(sm) {
-    margin: 0 -0.75rem;
+// Place pages fill this slot (station picker); hide it elsewhere
+.toolbar-extra:empty {
+  display: none;
+}
+
+/* Date range panel */
+.date-range-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem;
+}
+
+.date-range-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid rgba(var(--ms-primary-rgb), 0.2);
+  border-radius: 12px;
+  background: rgba(var(--ms-primary-rgb), 0.05);
+
+  > svg {
+    flex-shrink: 0;
+    color: $primary;
+    font-size: 1.1rem;
+  }
+
+  &-dates {
+    color: var(--ms-ink);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  &-meta {
+    color: var(--ms-muted);
+    font-size: 0.8rem;
+  }
+}
+
+// v-calendar, themed with the app's primary color and tokens
+.date-range-calendar.vc-container,
+.date-range-calendar .vc-blue {
+  --vc-font-family: inherit;
+  --vc-rounded-full: 8px;
+  --vc-hover-bg: var(--ms-surface-2);
+  --vc-focus-ring: 0 0 0 3px rgba(var(--ms-primary-rgb), 0.2);
+  --vc-header-arrow-color: var(--ms-muted);
+  --vc-header-arrow-hover-bg: var(--ms-surface-2);
+  --vc-header-title-color: var(--ms-ink);
+  --vc-weekday-color: var(--ms-subtle);
+  --vc-weeknumber-color: var(--ms-border-strong);
+  --vc-color: var(--ms-text);
+  --vc-accent-50: #eef7fd;
+  --vc-accent-100: #d9edf9;
+  --vc-accent-200: #cbe5f5;
+  --vc-accent-300: #80c2e8;
+  --vc-accent-400: #3fa2da;
+  --vc-accent-500: #0e88cf;
+  --vc-accent-600: #{$primary};
+  --vc-accent-700: #05649e;
+  --vc-accent-800: #054f7d;
+  --vc-accent-900: #043b5d;
+}
+
+.date-range-calendar.vc-container {
+  padding: 0.5rem 0.25rem 0.75rem;
+  border: 1px solid var(--ms-border) !important;
+  border-radius: 12px;
+
+  .vc-header {
+    margin-bottom: 0.5rem;
+  }
+
+  .vc-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+
+  .vc-arrow {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+  }
+
+  .vc-weekday {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .vc-day {
+    min-height: 36px;
+  }
+
+  .vc-day-content {
+    width: 34px;
+    height: 34px;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .vc-weeknumber-content {
+    font-style: normal;
+  }
+}
+
+.date-range-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.date-range-option {
+  height: 38px;
+  padding: 0 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ms-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s;
+
+  &:hover {
+    border-color: var(--ms-border-strong);
+    background: var(--ms-surface);
+    color: var(--ms-ink);
+  }
+
+  &.active {
+    border-color: rgba(var(--ms-primary-rgb), 0.5);
+    background: rgba(var(--ms-primary-rgb), 0.08);
+    color: $primary;
+  }
+}
+
+/* Charts / table switch (segmented control) */
+.view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 3px;
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  background: var(--ms-surface-2);
+
+  &-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 100%;
+    padding: 0 0.75rem;
     border: 0;
-    border-radius: 0 !important;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ms-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition:
+      background 0.15s,
+      color 0.15s,
+      box-shadow 0.15s;
+
+    svg {
+      color: var(--ms-subtle);
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--ms-ink);
+    }
+
+    &.active {
+      background: #fff;
+      color: var(--ms-ink);
+      box-shadow:
+        0 1px 2px rgba(15, 27, 45, 0.08),
+        0 0 0 1px rgba(15, 27, 45, 0.04);
+
+      svg {
+        color: $primary;
+      }
+    }
+
+    &:disabled {
+      opacity: 0.5;
+    }
   }
 }
 </style>
@@ -485,7 +686,13 @@ export default defineComponent({
     "today": "Today",
     "yesterday": "Yesterday",
     "lastWeek": "Last Week",
-    "lastMonth": "Last Month"
+    "lastMonth": "Last Month",
+    "charts": "Charts",
+    "table": "Table",
+    "view": "View",
+    "$days": "{n} day | {n} days",
+    "hourlyData": "Hourly data",
+    "dailyData": "Daily data"
   },
   "de": {
     "$manual": "Historische Wetterdaten sind in stündlicher und täglicher Auflösung verfügbar. Für Zeiträume bis zu zwölf Tagen werden stündliche Daten angezeigt. Bei längeren Zeiträumen wechselt Meteostat zu Tageswerten. Bitte beachten Sie, dass stündliche und tägliche Daten nicht immer übereinstimmen, da sie auf unterschiedlichen Aggregationsmethoden und Detailstufen beruhen können.",
@@ -493,7 +700,13 @@ export default defineComponent({
     "today": "Heute",
     "yesterday": "Gestern",
     "lastWeek": "Letzte Woche",
-    "lastMonth": "Letzter Monat"
+    "lastMonth": "Letzter Monat",
+    "charts": "Diagramme",
+    "table": "Tabelle",
+    "view": "Ansicht",
+    "$days": "{n} Tag | {n} Tage",
+    "hourlyData": "Stündliche Daten",
+    "dailyData": "Tägliche Daten"
   },
   "it": {
     "$manual": "I dati meteo storici sono disponibili con risoluzione oraria e giornaliera. Per intervalli fino a dodici giorni vengono mostrati i dati orari. Per periodi più lunghi, Meteostat passa ai dati giornalieri. Tieni presente che i dati orari e giornalieri non sempre coincidono, poiché possono basarsi su metodi di aggregazione e livelli di dettaglio diversi.",
@@ -501,7 +714,13 @@ export default defineComponent({
     "today": "Oggi",
     "yesterday": "Ieri",
     "lastWeek": "Settimana scorsa",
-    "lastMonth": "Mese scorso"
+    "lastMonth": "Mese scorso",
+    "charts": "Grafici",
+    "table": "Tabella",
+    "view": "Vista",
+    "$days": "{n} giorno | {n} giorni",
+    "hourlyData": "Dati orari",
+    "dailyData": "Dati giornalieri"
   },
   "es": {
     "$manual": "Los datos meteorológicos históricos están disponibles con resolución horaria y diaria. Para periodos de hasta doce días se muestran datos horarios. Para periodos más largos, Meteostat cambia a datos diarios. Ten en cuenta que los datos horarios y diarios no siempre coinciden, ya que pueden basarse en métodos de agregación y niveles de detalle diferentes.",
@@ -509,7 +728,13 @@ export default defineComponent({
     "today": "Hoy",
     "yesterday": "Ayer",
     "lastWeek": "Semana pasada",
-    "lastMonth": "Mes pasado"
+    "lastMonth": "Mes pasado",
+    "charts": "Gráficos",
+    "table": "Tabla",
+    "view": "Vista",
+    "$days": "{n} día | {n} días",
+    "hourlyData": "Datos horarios",
+    "dailyData": "Datos diarios"
   },
   "nl": {
     "$manual": "Historische weergegevens zijn beschikbaar per uur en per dag. Voor periodes tot twaalf dagen worden uurgegevens getoond. Bij langere periodes schakelt Meteostat over op daggegevens. Houd er rekening mee dat uur- en daggegevens niet altijd overeenkomen, omdat ze op verschillende aggregatiemethoden en detailniveaus kunnen berusten.",
@@ -517,7 +742,13 @@ export default defineComponent({
     "today": "Vandaag",
     "lastWeek": "Vorige week",
     "lastMonth": "Vorige maand",
-    "yesterday": "Gisteren"
+    "yesterday": "Gisteren",
+    "charts": "Grafieken",
+    "table": "Tabel",
+    "view": "Weergave",
+    "$days": "{n} dag | {n} dagen",
+    "hourlyData": "Uurgegevens",
+    "dailyData": "Daggegevens"
   },
   "fr": {
     "$manual": "Les données météo historiques sont disponibles en résolution horaire et journalière. Pour les périodes allant jusqu'à douze jours, les données horaires sont affichées. Pour les périodes plus longues, Meteostat passe aux données journalières. Veuillez noter que les données horaires et journalières ne concordent pas toujours, car elles peuvent reposer sur des méthodes d'agrégation et des niveaux de détail différents.",
@@ -525,7 +756,13 @@ export default defineComponent({
     "today": "Aujourd'hui",
     "yesterday": "Hier",
     "lastWeek": "Semaine dernière",
-    "lastMonth": "Mois dernier"
+    "lastMonth": "Mois dernier",
+    "charts": "Graphiques",
+    "table": "Tableau",
+    "view": "Affichage",
+    "$days": "{n} jour | {n} jours",
+    "hourlyData": "Données horaires",
+    "dailyData": "Données journalières"
   },
   "pt": {
     "$manual": "Os dados meteorológicos históricos estão disponíveis com resolução horária e diária. Para períodos até doze dias são apresentados dados horários. Para períodos mais longos, o Meteostat passa a apresentar dados diários. Tenha em atenção que os dados horários e diários nem sempre coincidem, pois podem basear-se em métodos de agregação e níveis de detalhe diferentes.",
@@ -533,7 +770,13 @@ export default defineComponent({
     "today": "Hoje",
     "yesterday": "Ontem",
     "lastWeek": "Semana passada",
-    "lastMonth": "Mês passado"
+    "lastMonth": "Mês passado",
+    "charts": "Gráficos",
+    "table": "Tabela",
+    "view": "Visualização",
+    "$days": "{n} dia | {n} dias",
+    "hourlyData": "Dados horários",
+    "dailyData": "Dados diários"
   },
   "ru": {
     "$manual": "Исторические данные о погоде доступны с почасовым и суточным разрешением. Для периодов до двенадцати дней показываются почасовые данные. Для более длинных периодов Meteostat переключается на суточные данные. Обратите внимание, что почасовые и суточные данные не всегда совпадают, так как могут основываться на разных методах агрегирования и уровнях детализации.",
@@ -541,7 +784,13 @@ export default defineComponent({
     "today": "Сегодня",
     "yesterday": "Вчера",
     "lastWeek": "Прошлая неделя",
-    "lastMonth": "Прошлый месяц"
+    "lastMonth": "Прошлый месяц",
+    "charts": "Графики",
+    "table": "Таблица",
+    "view": "Вид",
+    "$days": "Дней: {n}",
+    "hourlyData": "Почасовые данные",
+    "dailyData": "Суточные данные"
   }
 }
 </i18n>

@@ -4,7 +4,7 @@
       <div class="row align-items-center g-5 py-5">
         <div class="col-10 col-sm-8 col-lg-6 align-items-center">
           <img
-            src="https://media.meteostat.net/assets/cla.jpg"
+            src="/assets/images/cla.jpg"
             class="d-block mx-lg-auto img-fluid rounded shadow"
             alt="Christian Lamprecht"
             width="400"
@@ -34,7 +34,7 @@
               <icon :icon="['fab', 'github']" class="me-sm-1" />
               <span class="d-none d-sm-inline"> GitHub </span>
             </a>
-            <router-link class="btn btn-danger btn-sm" to="/donate">
+            <router-link class="btn btn-danger btn-sm" :to="$lp('/donate')">
               <icon :icon="['fas', 'heart']" class="me-1" />
               {{ t('donation') }}
             </router-link>
@@ -100,7 +100,7 @@
     <p class="text-center text-muted mt-4 mb-0">
       <i18n-t keypath="$otherOptions" tag="span">
         <template #donation>
-          <router-link to="/donate">{{ t('donationOptions') }}</router-link>
+          <router-link :to="$lp('/donate')">{{ t('donationOptions') }}</router-link>
         </template>
       </i18n-t>
     </p>
@@ -295,7 +295,9 @@ $patreon: #ff424d;
 .contributor {
   .contributor-avatar {
     background: $white;
-    box-shadow: 0 0 0 4px $white, $box-shadow-sm;
+    box-shadow:
+      0 0 0 4px $white,
+      $box-shadow-sm;
     transition:
       transform 0.2s ease,
       box-shadow 0.2s ease;
@@ -303,7 +305,9 @@ $patreon: #ff424d;
 
   &:hover .contributor-avatar {
     transform: scale(1.06);
-    box-shadow: 0 0 0 4px $primary, $box-shadow;
+    box-shadow:
+      0 0 0 4px $primary,
+      $box-shadow;
   }
 }
 </style>

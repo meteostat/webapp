@@ -7,6 +7,9 @@
  *  - <title>, description, canonical, hreflang, Open Graph and <html lang>
  *  - a plain-text summary inside #app (replaced by Vue on mount)
  *  - real HTTP status codes: 404 for unknown pages, 301 for legacy URLs
+ *  - /docs (English-only): static pages generated at build time
+ *    (SSG, scripts/ssg.ts) with real 404s
+ *  - dev.meteostat.net: 301 to /docs (former Docusaurus site)
  *
  * Everything the worker injects into <head> is marked with data-edge; the SPA
  * removes those tags on startup and manages <head> itself (src/main.ts).
@@ -15,7 +18,6 @@
  */
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from '../src/i18n/locales';
 import {
-  pageTitle,
   appTitle,
   appDescription,
   dashboardTitle,
@@ -23,9 +25,11 @@ import {
   stationDescription,
   placeDescription,
   localizedUrl,
-  alternateLinks
+  alternateLinks,
+  SITE_URL
 } from '../src/seo/meta';
 import metaLabels from '../src/components/panels/Meta.i18n.json';
+import { devSiteRedirect, blogRedirect } from '../src/seo/redirects';
 
 interface Env {
   ASSETS: Fetcher;
@@ -39,8 +43,9 @@ const API_TIMEOUT_MS = 4000;
 const API_CACHE_TTL = 60 * 60 * 24; // 1 day at the edge
 
 /** Pages that exist in every language (mirrors translateableRoutes in Footer.vue) */
-const TRANSLATED_STATIC_PAGES = new Set(['/blog', '/donate', '/patrons', '/about', '/support']);
-const UNTRANSLATED_STATIC_PAGES = new Set(['/legal', '/privacy']);
+const TRANSLATED_STATIC_PAGES = new Set(['/donate', '/patrons', '/about', '/support']);
+/** Imprint and privacy policy, now docs pages (old app path → docs path) */
+const LEGAL_PAGES: Record<string, string> = { '/legal': '/docs/imprint', '/privacy': '/docs/privacy' };
 
 interface PageMeta {
   status: number;
@@ -52,7 +57,7 @@ interface PageMeta {
   /** Emit hreflang alternates for canonicalPath */
   translated?: boolean;
   noindex?: boolean;
-  og?: { type?: string; image?: string; publishedTime?: string; author?: string };
+  og?: { type?: string; image?: string; publishedTime?: string };
   /** Trusted HTML placed inside #app for non-JS crawlers */
   body?: string;
 }
@@ -232,48 +237,22 @@ async function placePage(locale: string, country: string, id: string): Promise<P
   };
 }
 
-interface BlogPost {
-  slug: string;
-  title: string;
-  date?: string;
-  excerpt?: string;
-  img?: string;
-  content?: string;
-  author?: { name?: string };
-}
-
-async function blogPostPage(locale: string, slug: string): Promise<PageMeta> {
-  const path = `/blog/${slug}`;
-  const result = await api<BlogPost>(`/cms/blog/post?lang=${locale}&slug=${encodeURIComponent(slug)}`);
-  if (!result.ok) return defaultPage(locale, path, false);
-  const post = result.data;
-  if (!post?.slug) return notFound(locale);
-
-  return {
-    status: 200,
-    locale,
-    title: pageTitle(post.title),
-    description: post.excerpt ?? appDescription(locale),
-    canonicalPath: path,
-    og: { type: 'article', image: post.img, publishedTime: post.date, author: post.author?.name },
-    // Post content is HTML from Meteostat's own CMS (also rendered via v-html in BlogPost.vue)
-    body: `<article><h1>${esc(post.title)}</h1>${post.content ?? ''}</article>`
-  };
-}
-
 /** Legacy /place/:placemark URLs → 301 to /place/:country/:id */
 async function legacyPlaceRedirect(locale: string, placemark: string, url: URL): Promise<Response | PageMeta> {
   const result = await api<{ id: string; country: string }>(`/app/place?placemark=${encodeURIComponent(placemark)}`);
   // API unavailable: serve the shell (the SPA router resolves it), but never declare the legacy URL canonical
   if (!result.ok) return { ...defaultPage(locale, '', false), canonicalPath: undefined };
   if (!result.data?.id) return notFound(locale);
-  return redirect(new URL(`/${locale}/place/${result.data.country.toLowerCase()}/${result.data.id}${url.search}`, url), 301);
+  return redirect(
+    new URL(`/${locale}/place/${result.data.country.toLowerCase()}/${result.data.id}${url.search}`, url),
+    301
+  );
 }
 
 async function resolvePage(locale: string, path: string, url: URL): Promise<Response | PageMeta> {
   if (path === '/') return defaultPage(locale, '', true);
   if (TRANSLATED_STATIC_PAGES.has(path)) return defaultPage(locale, path, true);
-  if (UNTRANSLATED_STATIC_PAGES.has(path)) return defaultPage(locale, path, false);
+  if (LEGAL_PAGES[path]) return redirect(new URL(LEGAL_PAGES[path], url), 301);
 
   const segments = path.slice(1).split('/').map(decodeURIComponent);
   const [section, a, b] = segments;
@@ -285,10 +264,61 @@ async function resolvePage(locale: string, path: string, url: URL): Promise<Resp
   }
   if (section === 'place' && n === 3 && b !== 'climate') return placePage(locale, a, b);
   if (section === 'place' && (n === 2 || (n === 3 && b === 'climate'))) return legacyPlaceRedirect(locale, a, url);
-  if (section === 'blog' && n === 3 && a === 'tag') return defaultPage(locale, path, false);
-  if (section === 'blog' && n === 2) return blogPostPage(locale, a);
 
   return notFound(locale);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Docs (English-only, static pages generated at build time)                */
+/* -------------------------------------------------------------------------- */
+
+const DOCS_PATH = /^\/docs(\/|$)/;
+/** Former blog, with or without locale prefix (/blog/…, /de/blog/…) */
+const FORMER_BLOG = new RegExp(`^(?:/(${SUPPORTED_LOCALES.join('|')}))?/blog(/.*)?$`);
+
+/**
+ * Pre-rendered page (SSG, scripts/ssg.ts) for a docs path, or null.
+ * The asset layer maps /docs/python to docs/python.html; unknown paths fall back to the SPA
+ * shell (not_found_handling), which lacks the data-ssg marker.
+ */
+async function staticPage(env: Env, url: URL, path: string): Promise<string | null> {
+  const response = await env.ASSETS.fetch(new Request(new URL(path, url)));
+  if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) return null;
+  const html = await response.text();
+  return html.includes('<div id="app" class="h-100" data-ssg>') ? html : null;
+}
+
+function htmlResponse(html: string, status: number, isHead: boolean): Response {
+  return new Response(isHead ? null : html, {
+    status,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'public, max-age=0, must-revalidate'
+    }
+  });
+}
+
+async function handleContent(request: Request, env: Env, url: URL): Promise<Response> {
+  // Trailing slashes are never canonical
+  if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
+    url.pathname = url.pathname.replace(/\/+$/, '');
+    return redirect(url, 301);
+  }
+  const isHead = request.method === 'HEAD';
+  const path = decodeURIComponent(url.pathname);
+
+  // Underscore segments are internal (e.g. the pre-rendered 404 pages)
+  if (!/\/_/.test(path)) {
+    const page = await staticPage(env, url, path);
+    if (page) return htmlResponse(page, 200, isHead);
+    // Files under /docs (feeds, raw Markdown, JSON, llms.txt) are served as-is;
+    // doc routes may contain dots too (/docs/python/api/meteostat.Point), hence the order
+    if (/\.[a-z0-9]+$/i.test(url.pathname)) return env.ASSETS.fetch(request);
+  }
+
+  const notFoundHtml = await staticPage(env, url, '/docs/_404');
+  if (notFoundHtml) return htmlResponse(notFoundHtml, 404, isHead);
+  return renderShell(env, url, notFound('en'), isHead);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -306,7 +336,6 @@ function headTags(meta: PageMeta): string {
   add(`<meta property="og:type" content="${esc(meta.og?.type ?? 'website')}">`);
   add(`<meta name="twitter:card" content="${meta.og?.image ? 'summary_large_image' : 'summary'}">`);
   if (meta.og?.image) add(`<meta property="og:image" content="${esc(meta.og.image)}">`);
-  if (meta.og?.author) add(`<meta name="author" content="${esc(meta.og.author)}">`);
   if (meta.og?.publishedTime) add(`<meta property="article:published_time" content="${esc(meta.og.publishedTime)}">`);
 
   if (meta.canonicalPath !== undefined) {
@@ -378,6 +407,24 @@ export default {
     if (url.hostname.startsWith('www.')) {
       url.hostname = url.hostname.slice(4);
       return redirect(url, 301);
+    }
+
+    // Former docs site (Docusaurus on dev.meteostat.net) → /docs
+    if (url.hostname === 'dev.meteostat.net') {
+      return redirect(`${SITE_URL}${devSiteRedirect(url.pathname)}${url.search}`, 301);
+    }
+
+    // English-only docs live outside the locale prefix
+    if (DOCS_PATH.test(url.pathname)) return handleContent(request, env, url);
+
+    // Former blog (/blog/…, /de/blog/…) → closest docs page, in one hop
+    const formerBlog = url.pathname.match(FORMER_BLOG);
+    if (formerBlog) {
+      const target = blogRedirect(formerBlog[2] ?? '');
+      // App pages need a locale: keep the one from the URL, otherwise negotiate (still one hop)
+      if (target !== '/') return redirect(new URL(target, url), 301);
+      if (formerBlog[1]) return redirect(new URL(`/${formerBlog[1]}/`, url), 301);
+      return redirect(new URL(`/${negotiateLocale(request)}/`, url), 302, { vary: 'Accept-Language' });
     }
 
     // Files (anything with an extension) are served as-is

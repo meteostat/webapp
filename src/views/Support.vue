@@ -194,7 +194,7 @@ export default defineComponent({
       },
       {
         "question": "Under which license is Meteostat data distributed?",
-        "answer": "Meteostat data is distributed under the terms of the CC BY-NC 4.0 license."
+        "answer": "Meteostat data is distributed under the terms of the CC BY 4.0 license."
       },
       {
         "question": "Is Meteostat a public or governmental service?",
@@ -231,7 +231,7 @@ export default defineComponent({
       },
       {
         "question": "Unter welcher Lizenz werden die Meteostat-Daten bereitgestellt?",
-        "answer": "Die Meteostat-Daten werden unter den Bedingungen der Lizenz CC BY-NC 4.0 bereitgestellt."
+        "answer": "Die Meteostat-Daten werden unter den Bedingungen der Lizenz CC BY 4.0 bereitgestellt."
       },
       {
         "question": "Ist Meteostat ein öffentlicher oder staatlicher Dienst?",
@@ -268,7 +268,7 @@ export default defineComponent({
       },
       {
         "question": "Con quale licenza vengono distribuiti i dati di Meteostat?",
-        "answer": "I dati di Meteostat sono distribuiti secondo i termini della licenza CC BY-NC 4.0."
+        "answer": "I dati di Meteostat sono distribuiti secondo i termini della licenza CC BY 4.0."
       },
       {
         "question": "Meteostat è un servizio pubblico o governativo?",
@@ -305,7 +305,7 @@ export default defineComponent({
       },
       {
         "question": "¿Bajo qué licencia se distribuyen los datos de Meteostat?",
-        "answer": "Los datos de Meteostat se distribuyen bajo los términos de la licencia CC BY-NC 4.0."
+        "answer": "Los datos de Meteostat se distribuyen bajo los términos de la licencia CC BY 4.0."
       },
       {
         "question": "¿Es Meteostat un servicio público o gubernamental?",
@@ -342,7 +342,7 @@ export default defineComponent({
       },
       {
         "question": "Onder welke licentie worden Meteostat-gegevens verspreid?",
-        "answer": "Meteostat-gegevens worden verspreid onder de voorwaarden van de licentie CC BY-NC 4.0."
+        "answer": "Meteostat-gegevens worden verspreid onder de voorwaarden van de licentie CC BY 4.0."
       },
       {
         "question": "Is Meteostat een openbare of overheidsdienst?",
@@ -379,7 +379,7 @@ export default defineComponent({
       },
       {
         "question": "Sous quelle licence les données de Meteostat sont-elles distribuées ?",
-        "answer": "Les données de Meteostat sont distribuées selon les termes de la licence CC BY-NC 4.0."
+        "answer": "Les données de Meteostat sont distribuées selon les termes de la licence CC BY 4.0."
       },
       {
         "question": "Meteostat est-il un service public ou gouvernemental ?",
@@ -416,7 +416,7 @@ export default defineComponent({
       },
       {
         "question": "Sob que licença são distribuídos os dados do Meteostat?",
-        "answer": "Os dados do Meteostat são distribuídos nos termos da licença CC BY-NC 4.0."
+        "answer": "Os dados do Meteostat são distribuídos nos termos da licença CC BY 4.0."
       },
       {
         "question": "O Meteostat é um serviço público ou governamental?",
@@ -453,7 +453,7 @@ export default defineComponent({
       },
       {
         "question": "Под какой лицензией распространяются данные Meteostat?",
-        "answer": "Данные Meteostat распространяются на условиях лицензии CC BY-NC 4.0."
+        "answer": "Данные Meteostat распространяются на условиях лицензии CC BY 4.0."
       },
       {
         "question": "Является ли Meteostat государственной службой?",

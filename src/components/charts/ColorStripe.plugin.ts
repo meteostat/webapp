@@ -9,7 +9,6 @@ export default {
       const chartArea = chart.chartArea;
       const ctx = chart.ctx;
       const w = chartArea.right - chartArea.left;
-      const h = chartArea.bottom - chartArea.top;
       const rectWidth = Math.ceil(w / (chart.data.labels.length - 1));
       const stripeScale = chart.config.options.plugins.colorStripe.scale;
       const datasets = chart.data.datasets;
@@ -29,7 +28,7 @@ export default {
         // Draw rect
         ctx.rect(
           xPosition,
-          h + 22,
+          chartArea.bottom + 6,
           xPosition + rectWidth > chartArea.right ? chartArea.right - xPosition : rectWidth,
           5
         );

@@ -17,7 +17,6 @@
   "support": "Kontakt",
   "documentation": "Dokumentation",
   "help": "Hilfe",
-  "archive": "Archiv",
   "loading": "Wird geladen",
   "avg": "Mittel",
   "min": "Min.",
@@ -26,7 +25,8 @@
   "$phrases": {
     "noData": "Keine Daten",
     "someDataMissing": "Daten unvollständig",
-    "showMore": "Mehr anzeigen"
+    "loadError": "Die Daten konnten nicht geladen werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "retry": "Erneut versuchen"
   },
   "$meteo": {
     "weather": "Wetter",

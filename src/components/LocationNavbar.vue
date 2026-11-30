@@ -1,52 +1,38 @@
 <template>
-  <nav ref="navbar" class="navbar navbar-expand-lg navbar-light bg-light py-1 py-lg-0 sticky-top">
-    <div class="container-fluid">
-      <!-- Location Name -->
-      <div class="navbar-brand d-flex align-items-center overflow-hidden py-2" @click="scrollTop()">
-        <img
-          :src="`https://media.meteostat.net/assets/flags/4x3/${country.toLowerCase()}.svg`"
-          class="country-flag me-2"
-        />
-        <h1 class="d-inline-block text-truncate h5 mb-0">
-          {{ name }}
-        </h1>
-      </div>
-      <button
-        class="navbar-toggler ms-2 px-1 border-0"
-        type="button"
-        data-bs-toggle="collapse"
-        data-bs-target="#subnav"
-        aria-controls="subnav"
-        aria-expanded="false"
-      >
-        <span class="navbar-toggler-icon" />
+  <nav ref="navbar" class="subbar location-bar" :aria-label="name">
+    <div class="subbar-inner">
+      <!-- Location name: back to top -->
+      <button type="button" class="location-bar-name" :title="name" @click="scrollTop()">
+        <img :src="flagUrl(country)" class="location-bar-flag" alt="" width="20" height="15">
+        <h1>{{ name }}</h1>
       </button>
-      <!-- Menu -->
-      <div id="subnav" ref="navbar-collapse" class="collapse navbar-collapse ms-1 mt-2 mt-sm-0">
-        <ul class="navbar-nav w-100">
-          <li
-            v-for="item in items"
-            :key="item.id"
-            class="nav-item"
-            :class="{ 'nav-item-end': ['details', 'climate'].includes(item.id) }"
-          >
-            <a class="nav-link" :href="`#${item.id}`" @click="scrollTo(item.id, $event)">
-              {{ item.title }}
-            </a>
-          </li>
-        </ul>
+      <!-- Sections, highlighted by the scrollspy -->
+      <div ref="tabs" class="subbar-tabs location-bar-tabs">
+        <template v-for="(item, index) in items" :key="item.id">
+          <!-- Chart sections | climate -->
+          <span
+            v-if="dividerBefore(Number(index))"
+            class="location-bar-divider"
+            aria-hidden="true"
+          />
+          <a class="subbar-tab" :href="`#${item.id}`" @click="scrollTo(item.id, $event)">
+            {{ item.title }}
+          </a>
+        </template>
       </div>
+      <!-- Actions of the page (date range), rendered here by the dashboard -->
+      <div id="location-bar-actions" class="location-bar-actions" />
     </div>
   </nav>
 </template>
-
 <script lang="ts">
 import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { scrollToElement } from '~/utils/spy';
+import { flagUrl } from '~/utils/flags';
 
 export default defineComponent({
-  name: 'Subnav',
+  name: 'LocationNavbar',
 
   props: {
     type: {
@@ -70,7 +56,7 @@ export default defineComponent({
   setup(): Record<string, any> {
     const { t } = useI18n();
 
-    return { t };
+    return { t, flagUrl };
   },
 
   data(): Record<string, any> {
@@ -80,30 +66,31 @@ export default defineComponent({
     };
   },
 
+  beforeUnmount(): void {
+    document.body.removeEventListener('activate.bs.scrollspy', this.revealActiveTab);
+    this.scrollspy?.dispose();
+  },
+
   methods: {
-    scrollTo(id: string, event?: Event): void {
-      // Prevent default behaviour
-      if (event) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-      // Get element & collapse instance
-      const menu = this.$refs['navbar-collapse'] as HTMLElement;
-      const collapse = this.$bs.Collapse.default.getInstance(menu);
-      // Scroll to element & remove event listener if set
-      const scrollTo = () => {
-        scrollToElement(id);
-        if (collapse) {
-          menu.removeEventListener('hidden.bs.collapse', scrollTo);
-        }
-      };
-      // Hide location navbar menu
-      if (collapse) {
-        collapse.hide();
-        menu.addEventListener('hidden.bs.collapse', scrollTo);
-      } else {
-        scrollTo();
-      }
+    /** Divider between the chart sections and climate (chart view only) */
+    dividerBefore(index: number): boolean {
+      const items = this.items as Array<{ id: string }>;
+      return items[index]?.id === 'climate' && index > 0 && items[index - 1].id !== 'details';
+    },
+
+        scrollTo(id: string, event?: Event): void {
+      event?.preventDefault();
+      scrollToElement(id);
+    },
+
+    /** Keep the active tab visible when the tabs scroll horizontally (small screens) */
+    revealActiveTab(): void {
+      const tabs = this.$refs.tabs as HTMLElement | undefined;
+      const active = tabs?.querySelector<HTMLElement>('.active');
+      if (!tabs || !active || tabs.scrollWidth <= tabs.clientWidth) return;
+      const offset = active.getBoundingClientRect().left - tabs.getBoundingClientRect().left;
+      const left = tabs.scrollLeft + offset - (tabs.clientWidth - active.offsetWidth) / 2;
+      tabs.scrollTo({ left, behavior: 'smooth' });
     },
 
     updateItems(): void {
@@ -130,6 +117,8 @@ export default defineComponent({
             target: navbar,
             offset: 80
           });
+          document.body.removeEventListener('activate.bs.scrollspy', this.revealActiveTab);
+          document.body.addEventListener('activate.bs.scrollspy', this.revealActiveTab);
         });
       }
     },
@@ -150,53 +139,118 @@ export default defineComponent({
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/mixins';
 
-@include media-breakpoint-up(lg) {
-  .nav-item-end {
-    margin-left: auto;
-  }
-
-  .nav-item-end ~ .nav-item-end {
-    margin-left: 0;
-  }
-}
-
-.navbar {
+// Shared bar styles: src/style/subbar.scss
+.location-bar {
   z-index: 1021;
-  box-shadow: 0 0.5rem 0.8rem rgb(0 0 0 / 5%), inset 0 -1px 0 rgb(0 0 0 / 10%);
 
-  .navbar-brand {
-    cursor: pointer;
+  .subbar-inner {
+    gap: 0.75rem;
+  }
 
-    @include media-breakpoint-down(md) {
-      flex: 1;
-    }
+  &-name {
+    display: flex;
+    flex-shrink: 1;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    max-width: 40%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ms-ink);
 
-    .country-flag {
-      width: 24px;
+    @include media-breakpoint-up(lg) {
+      flex-shrink: 0;
+      max-width: 280px;
     }
 
     h1 {
-      @include media-breakpoint-only(lg) {
-        max-width: 220px;
-      }
+      overflow: hidden;
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 
-  .nav-link.active {
-    @include media-breakpoint-down(md) {
-      margin-left: -1rem;
-      padding-left: calc(1rem - 2px);
-      border-left: 2px solid $primary;
+  &-flag {
+    flex-shrink: 0;
+    width: 20px;
+    height: 15px;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 8%);
+    object-fit: cover;
+  }
+
+  // Short divider between name and sections
+  &-name::after {
+    content: '';
+    flex-shrink: 0;
+    width: 1px;
+    height: 20px;
+    margin-left: 0.3rem;
+    background: var(--ms-border-strong);
+  }
+
+  &-tabs {
+    flex: 1;
+    overflow-x: auto;
+    scrollbar-width: none;
+    // Fade out the tabs at the right edge when they overflow
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+
+    &::-webkit-scrollbar {
+      display: none;
     }
 
     @include media-breakpoint-up(lg) {
-      padding-bottom: calc(0.5rem - 2px);
-      border-bottom: 2px solid $primary;
+      mask-image: none;
+    }
+
+    // Overlap the bar's bottom border: the scroll container would clip an underline below it
+    height: calc(100% + 1px);
+    margin-bottom: -1px;
+
+    .subbar-tab.active::after {
+      bottom: 0;
     }
   }
 
-  .navbar-toggler-icon {
-    background-image: url('data:image/svg+xml,%3Csvg id="i-ellipsis-horizontal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="rgba(0, 0, 0, 0.55)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"%3E%3Ccircle cx="7" cy="16" r="2" /%3E%3Ccircle cx="16" cy="16" r="2" /%3E%3Ccircle cx="25" cy="16" r="2" /%3E%3C/svg%3E');
+  &-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+    align-items: center;
+
+    &:empty {
+      display: none;
+    }
+
+    // Compact to fit the bar (same height as the docs search)
+    :deep(.btn),
+    :deep(.station-selector-btn) {
+      display: inline-flex;
+      align-items: center;
+      height: 36px;
+      padding: 0 0.75rem;
+      font-size: 0.85rem;
+    }
+
+    // Place pages: the station picker comes first, whatever order the parts are rendered in
+    :deep(.location-bar-station) {
+      order: -1;
+    }
+  }
+
+  &-divider {
+    flex-shrink: 0;
+    align-self: center;
+    width: 1px;
+    height: 18px;
+    margin: 0 0.35rem;
+    background: var(--ms-border-strong);
   }
 }
 </style>

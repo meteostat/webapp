@@ -17,7 +17,6 @@
   "support": "Assistance",
   "documentation": "Documentation",
   "help": "Aide",
-  "archive": "Archives",
   "loading": "Chargement",
   "avg": "Moy.",
   "min": "Min.",
@@ -26,7 +25,8 @@
   "$phrases": {
     "noData": "Aucune donnée",
     "someDataMissing": "Certaines données sont manquantes",
-    "showMore": "Afficher plus"
+    "loadError": "Impossible de charger les données. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
   },
   "$meteo": {
     "weather": "Météo",

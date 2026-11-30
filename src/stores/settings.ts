@@ -5,16 +5,17 @@ let state: Record<string, string | boolean> = {};
 if (typeof window !== 'undefined') {
   const settings = window.localStorage.getItem('settings');
   state = settings ? JSON.parse(settings) : {};
+  // Left over from the former cookie modal (ad consent is now Google's consent message)
+  delete state.returning;
+  delete state.personalizedAds;
 }
 
 // Define store
 export const useSettingsStore = defineStore('settings', {
   state: () => ({
-    returning: false,
     imperial: false,
     model: true,
     timezone: true,
-    personalizedAds: false,
     dismiss: {
       guide: {}
     },

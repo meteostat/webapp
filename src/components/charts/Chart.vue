@@ -1,11 +1,26 @@
 <template>
-  <canvas ref="chart" class="chart" />
+  <canvas ref="chart" class="chart" :class="`chart-${type}`" />
 </template>
 
 <script lang="js">
 import { defineComponent } from 'vue'
 import DebounceMixin from '../Debounce.mixin.ts'
 import ColorStripePlugin from './ColorStripe.plugin.ts'
+
+// Space between the legend (top) and the plot area
+const LegendSpacingPlugin = {
+  id: 'legendSpacing',
+  beforeInit(chart) {
+    const legend = chart.legend
+    if (!legend || legend._spaced) return
+    const fit = legend.fit
+    legend.fit = function () {
+      fit.call(this)
+      this.height += 14
+    }
+    legend._spaced = true
+  }
+}
 
 export default defineComponent({
   name: 'Chart',
@@ -45,11 +60,10 @@ export default defineComponent({
   },
 
   async mounted() {
-    this.$chart.defaults.plugins.legend.position = 'bottom'
-    this.$chart.defaults.plugins.legend.align = 'end'
-    this.$chart.defaults.plugins.legend.labels.boxWidth = 20
+    this.applyTheme()
     // Register plugins
     this.$chart.register(ColorStripePlugin);
+    this.$chart.register(LegendSpacingPlugin);
     // Create chart
     await this.createChart()
     // Update on resize
@@ -61,6 +75,36 @@ export default defineComponent({
   },
 
   methods: {
+    /** Chart.js defaults matching the app's design tokens (src/style/tokens.scss) */
+    applyTheme() {
+      const d = this.$chart.defaults
+      d.font.family = getComputedStyle(document.body).fontFamily
+      d.font.size = 12
+      d.color = '#8693a5'
+      d.borderColor = '#e9edf3'
+      // Legend: small dots above the chart, right-aligned
+      d.plugins.legend.position = 'top'
+      d.plugins.legend.align = 'end'
+      d.plugins.legend.labels.usePointStyle = true
+      d.plugins.legend.labels.pointStyle = 'circle'
+      d.plugins.legend.labels.boxWidth = 7
+      d.plugins.legend.labels.boxHeight = 7
+      d.plugins.legend.labels.padding = 14
+      d.plugins.legend.labels.color = '#5d6b7e'
+      d.plugins.legend.labels.font = { size: 12, weight: 500 }
+      // Tooltip: dark card
+      Object.assign(d.plugins.tooltip, {
+        backgroundColor: 'rgba(15, 27, 45, 0.92)',
+        titleColor: '#fff',
+        bodyColor: 'rgba(255, 255, 255, 0.85)',
+        titleFont: { weight: 600, size: 12 },
+        bodyFont: { size: 12 },
+        padding: 10,
+        cornerRadius: 8,
+        boxPadding: 4,
+        usePointStyle: true
+      })
+    },
     async createChart() {
       // Start loading
       this.loading = true
@@ -75,6 +119,17 @@ export default defineComponent({
       const options = {
         animation: false,
         ...this.options,
+      }
+      // Fewer date labels on phones, so they don't run into each other
+      if (isMobile && options.scales?.x?.type === 'time') {
+        options.scales = {
+          ...options.scales,
+          x: { ...options.scales.x, ticks: { ...options.scales.x.ticks, maxTicksLimit: 4 } }
+        }
+      }
+      // A wind rose has a single dataset named like its card: no legend
+      if (this.type === 'radar') {
+        options.plugins = { ...options.plugins, legend: { display: false, ...options.plugins?.legend } }
       }
       // Destroy chart if exists
       if (this.instance) {
@@ -100,5 +155,10 @@ export default defineComponent({
 .chart {
   width: 100%;
   max-height: 428px;
+}
+
+// Wind roses are square: keep them compact
+.chart-radar {
+  max-height: 340px;
 }
 </style>

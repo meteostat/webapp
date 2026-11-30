@@ -1,7 +1,7 @@
 <template>
   <div class="container px-4 py-5 text-center">
     <img
-      src="https://media.meteostat.net/assets/illustration-404.svg"
+      src="/assets/images/illustration-404.svg"
       class="img-fluid"
       alt="404"
       width="400"
