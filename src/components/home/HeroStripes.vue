@@ -1,12 +1,12 @@
 <template>
-  <figure
+  <div
     class="stripes"
     @mouseenter="hovered = true"
     @mouseleave="hovered = false"
     @focusin="focused = ($event.target as HTMLElement).matches(':focus-visible')"
     @focusout="focused = false"
   >
-    <div class="stripes-card">
+    <figure class="stripes-card">
       <figcaption class="stripes-head">
         <Transition name="stripes-fade" mode="out-in">
           <span :key="current.key" class="stripes-title">{{ t(`cities.${current.key}`) }}</span>
@@ -48,7 +48,7 @@
           <icon :icon="['fas', 'arrow-right']" />
         </router-link>
       </div>
-    </div>
+    </figure>
 
     <!-- Station switcher: one segment per station, the active one fills up until the next -->
     <div class="stripes-nav" role="tablist" :aria-label="t('stations')">
@@ -67,7 +67,7 @@
         <span :key="`${i}-${cycle}`" class="stripes-nav-fill" />
       </button>
     </div>
-  </figure>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -187,7 +187,6 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 .stripes {
   max-width: 560px;
-  margin: 0;
 
   @include media-breakpoint-up(lg) {
     max-width: none;
@@ -195,6 +194,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 }
 
 .stripes-card {
+  margin: 0;
   padding: 1.1rem 1.1rem 0.9rem;
   border: 1px solid var(--ms-border);
   border-radius: 16px;
