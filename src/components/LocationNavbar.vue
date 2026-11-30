@@ -15,7 +15,12 @@
             class="location-bar-divider"
             aria-hidden="true"
           />
-          <a class="subbar-tab" :href="`#${item.id}`" @click="scrollTo(item.id, $event)">
+          <a
+            class="subbar-tab"
+            :class="{ active: item.id === active }"
+            :href="`#${item.id}`"
+            @click="scrollTo(item.id, $event)"
+          >
             {{ item.title }}
           </a>
         </template>
@@ -28,8 +33,11 @@
 <script lang="ts">
 import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { scrollToElement } from '~/utils/spy';
+import { SCROLL_OFFSET, scrollToElement } from '~/utils/spy';
 import { flagUrl } from '~/utils/flags';
+
+/** Input that means the user scrolls themselves (ends a click's highlight) */
+const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown'] as const;
 
 export default defineComponent({
   name: 'LocationNavbar',
@@ -62,13 +70,23 @@ export default defineComponent({
   data(): Record<string, any> {
     return {
       items: [],
-      scrollspy: null
+      /** ID of the highlighted section */
+      active: null,
+      /** Section clicked in the tabs: stays highlighted until the user scrolls themselves */
+      clicked: null,
+      frame: 0
     };
   },
 
+  mounted(): void {
+    window.addEventListener('scroll', this.onScroll, { passive: true });
+    for (const type of USER_SCROLL_EVENTS) window.addEventListener(type, this.releaseClicked, { passive: true });
+  },
+
   beforeUnmount(): void {
-    document.body.removeEventListener('activate.bs.scrollspy', this.revealActiveTab);
-    this.scrollspy?.dispose();
+    window.removeEventListener('scroll', this.onScroll);
+    for (const type of USER_SCROLL_EVENTS) window.removeEventListener(type, this.releaseClicked);
+    cancelAnimationFrame(this.frame);
   },
 
   methods: {
@@ -78,9 +96,49 @@ export default defineComponent({
       return items[index]?.id === 'climate' && index > 0 && items[index - 1].id !== 'details';
     },
 
-        scrollTo(id: string, event?: Event): void {
+    scrollTo(id: string, event?: Event): void {
       event?.preventDefault();
+      // The smooth scroll passes other sections, and the last ones can't reach the top of the page
+      this.clicked = id;
+      this.setActive(id);
       scrollToElement(id);
+    },
+
+    releaseClicked(): void {
+      this.clicked = null;
+    },
+
+    setActive(id: string | null): void {
+      if (id === this.active) return;
+      this.active = id;
+      this.$nextTick(this.revealActiveTab);
+    },
+
+    onScroll(): void {
+      if (this.frame || this.clicked) return;
+      this.frame = requestAnimationFrame(() => {
+        this.frame = 0;
+        this.updateActive();
+      });
+    },
+
+    /**
+     * Scrollspy: the active section is the last one whose top has scrolled up to where
+     * scrollToElement() puts it. At the bottom of the page, the last section.
+     */
+    updateActive(): void {
+      const items = this.items as Array<{ id: string }>;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      let active: string | null = null;
+      if (atBottom && window.scrollY > 0) {
+        active = items[items.length - 1]?.id ?? null;
+      } else {
+        for (const item of items) {
+          const top = document.getElementById(item.id)?.getBoundingClientRect().top;
+          if (top !== undefined && top <= SCROLL_OFFSET + 1) active = item.id;
+        }
+      }
+      this.setActive(active);
     },
 
     /** Keep the active tab visible when the tabs scroll horizontally (small screens) */
@@ -94,8 +152,6 @@ export default defineComponent({
     },
 
     updateItems(): void {
-      // Get navbar element
-      const navbar = (this.$refs as any)?.navbar;
       // Clear sections list
       this.items = [];
       // Populate sections list
@@ -109,18 +165,7 @@ export default defineComponent({
           });
         }
       });
-      // Scrollspy
-      if (this.items.length) {
-        this.$nextTick(() => {
-          this.scrollspy?.dispose();
-          this.scrollspy = new this.$bs.ScrollSpy.default(document.body, {
-            target: navbar,
-            offset: 80
-          });
-          document.body.removeEventListener('activate.bs.scrollspy', this.revealActiveTab);
-          document.body.addEventListener('activate.bs.scrollspy', this.revealActiveTab);
-        });
-      }
+      this.$nextTick(this.updateActive);
     },
 
     scrollTop(): void {
