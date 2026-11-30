@@ -377,7 +377,8 @@ $navbar-height: 60px;
     outline: 0;
     background: transparent;
     color: var(--ms-ink);
-    font-size: 0.925rem;
+    // Keep at >= 16px: iOS browsers auto-zoom on focus for smaller inputs
+    font-size: 1rem;
 
     &::placeholder {
       color: var(--ms-subtle);

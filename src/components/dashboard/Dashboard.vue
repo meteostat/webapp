@@ -26,7 +26,7 @@
       </button>
     </div>
     <!-- Slot: toolbar-buttons (place pages: station picker) -->
-    <div class="toolbar-extra ms-2">
+    <div class="toolbar-extra">
       <slot name="toolbarButtons" />
     </div>
     <!-- Export Button -->
@@ -480,8 +480,19 @@ export default defineComponent({
 @import '~/style/toolbar.scss';
 
 // Place pages fill this slot (station picker); hide it elsewhere
-.toolbar-extra:empty {
-  display: none;
+.toolbar-extra {
+  display: flex;
+  // Shrink on narrow phones (the station name truncates) instead of overflowing the toolbar
+  min-width: 0;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.toolbar > .view-switch,
+.toolbar > .btn {
+  flex-shrink: 0;
 }
 
 /* Date range panel */

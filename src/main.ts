@@ -14,14 +14,12 @@ import './style/default.scss';
 const useBootstrap = async () => {
   const Collapse = await import('bootstrap/js/dist/collapse.js');
   const Offcanvas = await import('bootstrap/js/dist/offcanvas.js');
-  const ScrollSpy = await import('bootstrap/js/dist/scrollspy.js');
   const Modal = await import('bootstrap/js/dist/modal.js');
   const Alert = await import('bootstrap/js/dist/alert.js');
   const Dropdown = await import('bootstrap/js/dist/dropdown.js');
   const Tooltip = await import('bootstrap/js/dist/tooltip.js');
   return {
     Offcanvas,
-    ScrollSpy,
     Modal,
     Alert,
     Dropdown,

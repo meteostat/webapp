@@ -58,7 +58,12 @@ const { t } = useI18n();
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/mixins';
 
+.station-selector {
+  min-width: 0;
+}
+
 .station-selector-btn {
+  max-width: 100%;
   height: 38px;
   white-space: nowrap;
   // Generate the caret automatically

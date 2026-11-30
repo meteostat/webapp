@@ -43,7 +43,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import manifest from 'virtual:content/docs';
 import DocsBar from './components/DocsBar.vue';
@@ -76,16 +76,30 @@ function onKey(e: KeyboardEvent) {
   if (e.key === 'Escape') drawer.value = false;
 }
 
-/** Context7 widget: only on docs pages */
+/**
+ * Context7 widget: only on docs pages. widget.js runs once and appends a host element
+ * (#context7-widget) to <body> that it never removes, so in this SPA we load the script on the
+ * first docs visit and then just show/hide that host as the docs layout mounts and unmounts.
+ */
+const C7_SCRIPT_ID = 'context7-widget-script';
+const C7_HOST_ID = 'context7-widget'; // created by widget.js
+
+function toggleContext7() {
+  const host = document.getElementById(C7_HOST_ID);
+  // The script may finish loading after the user has already left the docs
+  if (host) host.style.display = document.querySelector('.docs-shell') ? '' : 'none';
+}
+
 function loadContext7() {
-  if (document.getElementById('context7-widget')) return;
+  if (document.getElementById(C7_SCRIPT_ID)) return toggleContext7();
   const script = document.createElement('script');
-  script.id = 'context7-widget';
+  script.id = C7_SCRIPT_ID;
   script.src = 'https://context7.com/widget.js';
   script.async = true;
   script.dataset.library = '/websites/dev_meteostat_net';
   script.dataset.color = '#0678be';
   script.dataset.position = 'bottom-right';
+  script.addEventListener('load', toggleContext7);
   document.body.appendChild(script);
 }
 
@@ -98,6 +112,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
   window.removeEventListener(OPEN_SEARCH, openSearch);
 });
+onUnmounted(toggleContext7);
 </script>
 
 <style lang="scss">
