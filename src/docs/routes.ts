@@ -14,6 +14,7 @@ export const docsRoutes: RouteRecordRaw = {
     // Moved pages (the worker answers these with a 301)
     { path: 'overview', redirect: '/docs' },
     { path: 'donate', redirect: () => localePath('/donate') },
+    { path: 'examples/:rest(.*)*', redirect: (to) => ['/docs/cookbook', ...[to.params.rest ?? []].flat()].join('/') },
     { path: ':path(.*)*', name: 'Doc', component: () => import('./DocPage.vue') }
   ]
 };

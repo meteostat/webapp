@@ -51,9 +51,9 @@ The sections (tabs in the docs bar) and their order are defined in `sidebars.ts`
 Links can point at Markdown files (`./meteostat.Point.md`) or at docs paths (`/python/timeseries`). Every internal
 link is checked at build time.
 
-## Examples
+## Cookbook
 
-`examples/` holds complete, runnable guides (the **Examples** section). A good example solves one real task end to
+`cookbook/` holds complete, runnable recipes (the **Cookbook** section). A good recipe solves one real task end to
 end, shows the result first, explains each step, and ends with the complete script. Put images next to the
 Markdown file.
 

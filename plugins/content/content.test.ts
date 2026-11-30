@@ -8,7 +8,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildContent, type Content } from './index.ts';
 import { renderMarkdown, type RenderContext } from './markdown.ts';
 import { AssetRegistry } from './assets.ts';
-import { devSiteRedirect, docsRedirect, blogRedirect, COOKBOOK_REDIRECTS, BLOG_REDIRECTS, DOCS_TO_APP } from '../../src/seo/redirects.ts';
+import {
+  devSiteRedirect,
+  docsRedirect,
+  blogRedirect,
+  COOKBOOK_REDIRECTS,
+  BLOG_REDIRECTS,
+  DOCS_TO_APP
+} from '../../src/seo/redirects.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const fixture = (name: string) => fs.readFileSync(path.join(import.meta.dirname, '__fixtures__', name), 'utf8');
@@ -41,13 +48,13 @@ describe('content build', () => {
     expect(content.docs.entries.length).toBeGreaterThan(90);
   });
 
-  it('has an Examples section with at least two examples', () => {
-    const examples = Object.values(content.docsManifest.docs).filter((d) => d.section === 'examplesSidebar');
-    expect(examples.map((d) => d.route)).toEqual(
+  it('has a Cookbook section with at least two recipes', () => {
+    const recipes = Object.values(content.docsManifest.docs).filter((d) => d.section === 'cookbookSidebar');
+    expect(recipes.map((d) => d.route)).toEqual(
       expect.arrayContaining([
-        '/docs/examples',
-        '/docs/examples/germany-temperature-heatmap',
-        '/docs/examples/dwd-climate-data'
+        '/docs/cookbook',
+        '/docs/cookbook/germany-temperature-heatmap',
+        '/docs/cookbook/dwd-climate-data'
       ])
     );
   });
@@ -69,11 +76,11 @@ describe('legacy URLs', () => {
 
   it('sends blog index, tags, feeds and unknown posts to the docs', () => {
     expect(blogRedirect('')).toBe('/docs');
-    expect(blogRedirect('/tag/cookbook')).toBe('/docs/examples');
+    expect(blogRedirect('/tag/cookbook')).toBe('/docs/cookbook');
     expect(blogRedirect('/tag/python')).toBe('/docs');
     expect(blogRedirect('/rss.xml')).toBe('/docs');
     expect(blogRedirect('/no-such-post/')).toBe('/docs');
-    expect(blogRedirect('/germany-temperature-heatmap/')).toBe('/docs/examples/germany-temperature-heatmap');
+    expect(blogRedirect('/germany-temperature-heatmap/')).toBe('/docs/cookbook/germany-temperature-heatmap');
   });
 
   it('cookbook redirects point at existing pages', () => {
@@ -87,7 +94,7 @@ describe('legacy URLs', () => {
     expect(devSiteRedirect('/python/')).toBe('/docs/python');
     expect(devSiteRedirect('/bulk/hourly.html')).toBe('/docs/data/bulk/hourly');
     expect(devSiteRedirect('/python/api/stations/region.html')).toBe('/docs/python/api/meteostat.stations');
-    expect(devSiteRedirect('/tags/datasets')).toBe('/docs/examples');
+    expect(devSiteRedirect('/tags/datasets')).toBe('/docs/cookbook');
     expect(devSiteRedirect('/cookbook/python/location-input')).toBe('/docs/python/timeseries#location-input');
     expect(devSiteRedirect('/changelog/bulk/rss.xml')).toBe('/docs/changelog/bulk/rss.xml');
     expect(devSiteRedirect('/overview')).toBe('/docs');
@@ -116,7 +123,13 @@ describe('moved docs pages', () => {
     expect(docsRedirect('/docs/donate')).toBe('/donate');
     expect(devSiteRedirect('/donate.html')).toBe('/donate');
     expect(docsRedirect('/docs/overview/')).toBe('/docs');
-    expect(docsRedirect('/docs/cookbook/python')).toBe('/docs/examples');
+    expect(docsRedirect('/docs/cookbook/python')).toBe('/docs/cookbook');
+    expect(docsRedirect('/docs/cookbook')).toBeUndefined();
+    expect(docsRedirect('/docs/cookbook/dwd-climate-data')).toBeUndefined();
+    expect(docsRedirect('/docs/examples')).toBe('/docs/cookbook');
+    expect(docsRedirect('/docs/examples/')).toBe('/docs/cookbook');
+    expect(docsRedirect('/docs/examples/dwd-climate-data')).toBe('/docs/cookbook/dwd-climate-data');
+    expect(docsRedirect('/docs/examplesx')).toBeUndefined();
     expect(docsRedirect('/docs')).toBeUndefined();
     expect(docsRedirect('/docs/python/overview')).toBeUndefined();
   });
@@ -138,7 +151,7 @@ describe('docs model (Docusaurus parity)', () => {
       'CLI',
       'Datasets',
       'API',
-      'Examples'
+      'Cookbook'
     ]);
   });
 

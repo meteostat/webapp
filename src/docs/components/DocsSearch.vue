@@ -177,7 +177,7 @@ const results = computed<Hit[]>(() => {
 });
 
 /**
- * Results grouped by docs section (Python, Datasets, Examples, …) in rank order. At most three
+ * Results grouped by docs section (Python, Datasets, Cookbook, …) in rank order. At most three
  * sections per page, so one long page can't flood the list.
  */
 const groups = computed(() => {

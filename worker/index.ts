@@ -416,7 +416,7 @@ export default {
       return redirect(url, 301);
     }
 
-    // Former docs site (Docusaurus on dev.meteostat.net) → /docs, cookbook → examples
+    // Former docs site (Docusaurus on dev.meteostat.net) → /docs
     if (url.hostname === 'dev.meteostat.net') {
       return redirect(`${SITE_URL}${devSiteRedirect(url.pathname)}${url.search}`, 301);
     }

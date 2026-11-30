@@ -2,20 +2,20 @@
  * Legacy URL redirects. Framework-free: used by the edge worker, the router and tests.
  *
  *  - dev.meteostat.net/<path>          → /docs/<path> (Docusaurus, .html stripped)
- *  - former cookbook (docs and blog)   → docs examples / Python docs
+ *  - former cookbook (docs and blog)   → docs cookbook / Python docs
  *  - former blog (/blog, /{locale}/blog) → the closest docs page
  *  - VuePress-era paths (meteostat.github.io) → their current equivalents
  */
 
 /** Former cookbook pages (dev.meteostat.net/cookbook/…) */
 export const COOKBOOK_REDIRECTS: Record<string, string> = {
-  '/cookbook': '/docs/examples',
-  '/cookbook/python': '/docs/examples',
-  '/cookbook/data': '/docs/examples',
+  '/cookbook': '/docs/cookbook',
+  '/cookbook/python': '/docs/cookbook',
+  '/cookbook/data': '/docs/cookbook',
   '/cookbook/python/location-input': '/docs/python/timeseries#location-input',
   '/cookbook/python/merging-time-series': '/docs/python/timeseries#merging',
-  '/cookbook/python/dwd-climate-data': '/docs/examples/dwd-climate-data',
-  '/cookbook/data/germany-tmax-heatmap': '/docs/examples/germany-temperature-heatmap'
+  '/cookbook/python/dwd-climate-data': '/docs/cookbook/dwd-climate-data',
+  '/cookbook/data/germany-tmax-heatmap': '/docs/cookbook/germany-temperature-heatmap'
 };
 
 /** Former blog posts (meteostat.net/{locale}/blog/<slug> and /blog/<slug>) → closest current page */
@@ -23,8 +23,8 @@ export const BLOG_REDIRECTS: Record<string, string> = {
   // Cookbook recipes that lived in the blog for a while
   'python-location-input': '/docs/python/timeseries#location-input',
   'merging-time-series-python': '/docs/python/timeseries#merging',
-  'dwd-climate-data-python': '/docs/examples/dwd-climate-data',
-  'germany-temperature-heatmap': '/docs/examples/germany-temperature-heatmap',
+  'dwd-climate-data-python': '/docs/cookbook/dwd-climate-data',
+  'germany-temperature-heatmap': '/docs/cookbook/germany-temperature-heatmap',
   // Posts from the former CMS blog (2020–2021)
   'analyze-historical-weather-data-python': '/docs/python',
   'python-library-stable-release': '/docs/python',
@@ -47,7 +47,7 @@ export function blogRedirect(rest: string): string {
   const clean = rest.replace(/\/+$/, '');
   const slug = clean.match(/^\/([\w-]+)$/)?.[1];
   if (slug && BLOG_REDIRECTS[slug]) return BLOG_REDIRECTS[slug];
-  if (clean === '/tag/cookbook') return '/docs/examples';
+  if (clean === '/tag/cookbook') return '/docs/cookbook';
   return '/docs';
 }
 
@@ -103,7 +103,7 @@ const FILES = new Set(['/parameters.json', '/providers.json', '/context7.json', 
 
 /**
  * Target for a dev.meteostat.net path (no query/hash), e.g.
- * /formats.html → /docs/formats, /cookbook → /docs/examples
+ * /formats.html → /docs/formats, /cookbook/data → /docs/cookbook
  */
 export function devSiteRedirect(pathname: string): string {
   let p = decodeURIComponent(pathname)
@@ -114,7 +114,7 @@ export function devSiteRedirect(pathname: string): string {
   if (FILES.has(p)) return `/docs${p}`;
   if (p.startsWith('/changelog/')) return `/docs${p}`;
   // Docusaurus tag pages only listed cookbook recipes
-  if (p === '/tags' || p.startsWith('/tags/')) return '/docs/examples';
+  if (p === '/tags' || p.startsWith('/tags/')) return '/docs/cookbook';
   if (COOKBOOK_REDIRECTS[p]) return COOKBOOK_REDIRECTS[p];
   if (DOCS_TO_APP[p]) return DOCS_TO_APP[p];
   if (LEGACY_PATHS[p] !== undefined) p = LEGACY_PATHS[p];
@@ -128,14 +128,18 @@ export function devSiteRedirect(pathname: string): string {
 
 /**
  * Old paths under /docs: moved pages, pages replaced by an app page (returned without the
- * locale prefix, e.g. /donate) and the cookbook → examples
+ * locale prefix, e.g. /donate), the former Examples section and the former cookbook's structure
  */
 export function docsRedirect(pathname: string): string | undefined {
   const p = pathname.replace(/\/+$/, '');
-  const app = DOCS_TO_APP[p.slice('/docs'.length)];
-  if (p.startsWith('/docs/') && app) return app;
-  const moved = MOVED_DOCS[p.slice('/docs'.length)];
-  if (p.startsWith('/docs/') && moved !== undefined) return `/docs${moved}`;
-  if (!p.startsWith('/docs/cookbook')) return undefined;
-  return COOKBOOK_REDIRECTS[p.slice('/docs'.length)] ?? '/docs/examples';
+  const rest = p.slice('/docs'.length);
+  if (!p.startsWith('/docs/')) return undefined;
+  if (DOCS_TO_APP[rest]) return DOCS_TO_APP[rest];
+  if (MOVED_DOCS[rest] !== undefined) return `/docs${MOVED_DOCS[rest]}`;
+  // The Examples section was renamed to Cookbook
+  const examples = rest.match(/^\/examples(\/.*)?$/);
+  if (examples) return `/docs/cookbook${examples[1] ?? ''}`;
+  // Recipes of the former cookbook (/docs/cookbook/python/…), unless that's the current page
+  const recipe = COOKBOOK_REDIRECTS[rest];
+  return recipe && recipe !== p ? recipe : undefined;
 }

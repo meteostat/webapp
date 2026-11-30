@@ -1,5 +1,5 @@
 ---
-title: Animated Temperature Map of Germany | Examples
+title: Animated Temperature Map of Germany | Cookbook
 sidebar_label: Animated Temperature Map
 sidebar_position: 2
 description: Turn a month of Meteostat daily bulk data into an animated temperature map of Germany with SciPy interpolation and Matplotlib.
@@ -7,7 +7,7 @@ description: Turn a month of Meteostat daily bulk data into an animated temperat
 
 # Animated Temperature Map of Germany
 
-This example turns one month of station observations into an animated map of Germany's daily maximum temperature.
+This recipe turns one month of station observations into an animated map of Germany's daily maximum temperature.
 It downloads Meteostat's [daily bulk data](/data/bulk/daily), interpolates the station values onto a grid with
 SciPy, and renders one Matplotlib frame per day:
 

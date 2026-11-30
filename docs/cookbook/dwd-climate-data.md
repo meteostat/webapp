@@ -1,5 +1,5 @@
 ---
-title: Climate Data from DWD | Examples
+title: Climate Data from DWD | Cookbook
 sidebar_label: Climate Data from DWD
 sidebar_position: 3
 description: Fetch hourly, daily and monthly data directly from Deutscher Wetterdienst (DWD) with Meteostat Python, and pick the right DWD feed for the job.
@@ -9,7 +9,7 @@ description: Fetch hourly, daily and monthly data directly from Deutscher Wetter
 
 [Deutscher Wetterdienst (DWD)](https://www.dwd.de) is Germany's national meteorological service and one of the
 richest open sources of weather and climate data. Meteostat integrates several DWD feeds. By default, Meteostat
-combines data from all its [providers](/python/providers). This example shows how to request data from a specific
+combines data from all its [providers](/python/providers). This recipe shows how to request data from a specific
 DWD feed instead, for example when you need a parameter that only one feed has, or want to know exactly where your
 data comes from.
 
