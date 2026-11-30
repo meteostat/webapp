@@ -34,7 +34,7 @@ To protect its infrastructure Meteostat processes and stores some meta data of e
 
 ## Analytics
 
-For statistical purposes, Meteostat uses _Matomo_, an open source software for web analytics. The tool allows Meteostat to analyze the use of its services without tracking cookies. Also, IP addresses are anonymized. The data is stored on Meteostat servers in Germany. Click [here](https://analytics.meteostat.org/index.php?module=CoreAdminHome&action=optOut&language=en) to opt-out of Matomo.
+For statistical purposes, Meteostat uses _Matomo_, an open source software for web analytics. Matomo runs without cookies and does not store or read any information on your device. IP addresses are anonymized, and the data is stored on Meteostat servers in Germany. The legal basis is Meteostat's legitimate interest in understanding and improving the use of its services (Art. 6(1)(f) GDPR). Click [here](https://analytics.meteostat.org/index.php?module=CoreAdminHome&action=optOut&language=en) to opt-out of Matomo.
 
 ## Cloudflare
 
@@ -60,28 +60,31 @@ The Meteostat (JSON) API uses RapidAPI, a platform which provides tools for deve
 
 ## Google AdSense
 
-Google Inc.<br />
-1600 Amphitheatre Parkway<br />
-Mountain View<br />
-CA 94043<br />
-USA
+Google Ireland Limited<br />
+Gordon House, Barrow Street<br />
+Dublin 4<br />
+Ireland
 
 Meteostat uses Google AdSense, a service for the integration of advertisements. Google AdSense uses cookies. These are files that Google stores on your PC to analyze the use of our websites. In addition, Google AdSense also uses web beacons, which are invisible graphics that enable Google to analyze clicks, traffic and similar information.
 
 The information obtained via cookies and web beacons, your IP address and the delivery of advertising formats are transmitted to a Google server located in the USA. Google may pass on this collected information to third parties if this is required by law or if Google instructs third parties to process the data. However, Google will merge your IP address with other data.
 
-By making the appropriate settings on your Internet browser, you can prevent the aforementioned cookies from being stored on your PC. However, this may mean that the contents of this website can no longer be used to the same extent. By using this website, you consent to the processing of data about you by Google in the manner and for the purposes set out above.
+In the European Economic Area, the United Kingdom and Switzerland, Google asks for your consent before storing or reading cookies on your device and before showing personalized ads (Art. 6(1)(a) GDPR, § 25(1) TDDDG). The consent message is provided by Google and follows the IAB Transparency and Consent Framework. If you decline, Google may still show non-personalized ads. You can change or withdraw your consent at any time using the **Privacy settings** link at the bottom of every page.
+
+You can also prevent cookies from being stored by adjusting the settings of your browser. Google's privacy policy is available [online](https://policies.google.com/privacy).
 
 ## Contact Form
 
 You can reach out to Meteostat using a contact form. By doing so you will need to provide your E-Mail address for Meteostat to reply to your message. Meteostat will never share your E-Mail with anyone else.
 
-## Cookies
+## Cookies and Local Storage
 
-Learn more about Meteostat cookies and their purposes.
+Meteostat itself does not use cookies on this website. The following information may be stored on your device:
 
-- **MATOMO_SESSID**: The Matomo session ID
-- **piwik_ignore**: Opt-out cookie for Matomo
+- **Settings** (local storage): your preferences, such as units and time zone. They are only stored in your browser and never sent to Meteostat (§ 25(2) no. 2 TDDDG).
+- **Google AdSense cookies**: only with your consent, see above.
+- **Cloudflare cookies**: technically necessary, see above.
+- **piwik_ignore**: set on analytics.meteostat.org if you opt out of Matomo.
 
 :::::
 :::::tab{label="Deutsch" value="de"}
@@ -110,7 +113,7 @@ Zum Schutz seiner Infrastruktur verarbeitet und speichert Meteostat einige Metad
 
 ## Analytics
 
-Für statistische Zwecke verwendet Meteostat _Matomo_, eine Open-Source-Software für Webanalyse. Das Tool erlaubt es Meteostat, die Nutzung seiner Dienste ohne Tracking-Cookies zu analysieren. Außerdem werden die IP-Adressen anonymisiert. Die Daten werden auf Servern von Meteostat in Deutschland gespeichert. Klicken Sie [hier](https://analytics.meteostat.org/index.php?module=CoreAdminHome&action=optOut&language=de), um Matomo zu deaktivieren.
+Für statistische Zwecke verwendet Meteostat _Matomo_, eine Open-Source-Software für Webanalyse. Matomo arbeitet ohne Cookies und speichert keine Informationen auf Ihrem Endgerät und liest auch keine aus. IP-Adressen werden anonymisiert, und die Daten werden auf Servern von Meteostat in Deutschland gespeichert. Rechtsgrundlage ist das berechtigte Interesse von Meteostat, die Nutzung seiner Dienste zu verstehen und zu verbessern (Art. 6 Abs. 1 lit. f DSGVO). Klicken Sie [hier](https://analytics.meteostat.org/index.php?module=CoreAdminHome&action=optOut&language=de), um Matomo zu deaktivieren.
 
 ## Cloudflare
 
@@ -136,28 +139,31 @@ Die Meteostat (JSON) API nutzt RapidAPI, eine Plattform, die Entwicklern Werkzeu
 
 ## Google AdSense
 
-Google Inc.<br />
-1600 Amphitheatre Parkway<br />
-Mountain View<br />
-CA 94043<br />
-USA
+Google Ireland Limited<br />
+Gordon House, Barrow Street<br />
+Dublin 4<br />
+Irland
 
 Meteostat nutzt Google AdSense, einen Dienst zur Einbindung von Werbeanzeigen. Google AdSense verwendet Cookies. Das sind Dateien, die Google auf Ihrem PC speichert, um die Nutzung von Websites zu analysieren. Darüber hinaus verwendet Google AdSense auch Web Beacons, das sind unsichtbare Grafiken, die es Google ermöglichen, Klicks, Traffic und ähnliche Informationen zu analysieren.
 
 Die durch Cookies und Web Beacons gewonnenen Informationen sowie Ihre IP-Adresse werden an Server von Google in den USA übertragen. Google kann diese gesammelten Informationen an Dritte weitergeben, wenn dies gesetzlich vorgeschrieben ist oder wenn Google Dritte mit der Verarbeitung der Daten beauftragt. Google wird jedoch Ihre IP-Adresse mit anderen Daten zusammenführen.
 
-Sie können die Speicherung der vorgenannten Cookies auf Ihrem PC durch eine entsprechende Einstellung Ihres Internetbrowsers verhindern. Dies kann jedoch dazu führen, dass die Inhalte dieser Website nicht mehr im gleichen Umfang genutzt werden können. Durch die Nutzung dieser Website erklären Sie sich mit der Bearbeitung der über Sie erhobenen Daten durch Google in der zuvor beschriebenen Art und Weise und zu dem zuvor benannten Zweck einverstanden.
+Im Europäischen Wirtschaftsraum, im Vereinigten Königreich und in der Schweiz holt Google Ihre Einwilligung ein, bevor Cookies auf Ihrem Endgerät gespeichert oder ausgelesen und personalisierte Anzeigen ausgespielt werden (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Die Einwilligungsabfrage wird von Google bereitgestellt und folgt dem IAB Transparency and Consent Framework. Wenn Sie ablehnen, kann Google weiterhin nicht-personalisierte Anzeigen ausspielen. Sie können Ihre Einwilligung jederzeit über den Link **Datenschutz-Einstellungen** am Ende jeder Seite ändern oder widerrufen.
+
+Sie können die Speicherung von Cookies außerdem über die Einstellungen Ihres Browsers verhindern. Die Datenschutzerklärung von Google ist [online](https://policies.google.com/privacy) verfügbar.
 
 ## Kontakt-Formular
 
 Sie können sich über ein Kontaktformular an Meteostat wenden. Dabei müssen Sie Ihre E-Mail-Adresse angeben, damit Meteostat auf Ihre Nachricht antworten kann. Meteostat wird Ihre E-Mail Adresse niemals an Dritte weitergeben.
 
-## Cookies
+## Cookies und lokaler Speicher
 
-Erfahren Sie mehr über Meteostat-Cookies und deren Zweck.
+Meteostat selbst verwendet auf dieser Website keine Cookies. Folgende Informationen können auf Ihrem Endgerät gespeichert werden:
 
-- **MATOMO_SESSID**: Die Matomo Sitzungs-ID
-- **piwik_ignore**: Opt-out-Cookie für Matomo
+- **Einstellungen** (lokaler Speicher): Ihre Präferenzen, z. B. Einheiten und Zeitzone. Sie werden nur in Ihrem Browser gespeichert und nie an Meteostat übermittelt (§ 25 Abs. 2 Nr. 2 TDDDG).
+- **Google-AdSense-Cookies**: nur mit Ihrer Einwilligung, siehe oben.
+- **Cloudflare-Cookies**: technisch notwendig, siehe oben.
+- **piwik_ignore**: wird auf analytics.meteostat.org gesetzt, wenn Sie Matomo deaktivieren.
 
 :::::
 ::::::
