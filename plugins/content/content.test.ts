@@ -133,7 +133,7 @@ describe('docs model (Docusaurus parity)', () => {
 
   it('orders sections like the docs bar', () => {
     expect(content.docsManifest.sections.map((s) => s.label)).toEqual([
-      'Documentation',
+      'Meteostat',
       'Python',
       'CLI',
       'Datasets',
