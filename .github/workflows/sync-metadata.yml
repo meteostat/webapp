@@ -1,6 +1,6 @@
 name: Sync Metadata
 
-# Regenerates docs/_data/{parameters,providers}.json from Meteostat Python.
+# Regenerates src/data/{parameters,providers}.json from Meteostat Python.
 # Ported from meteostat/docs; opens a pull request instead of pushing to main.
 on:
   workflow_dispatch:
@@ -67,9 +67,9 @@ jobs:
               for p in DEFAULT_PROVIDERS
           ]
 
-          with open("docs/_data/parameters.json", "w") as f:
+          with open("src/data/parameters.json", "w") as f:
               json.dump(parameters, f, indent=2)
-          with open("docs/_data/providers.json", "w") as f:
+          with open("src/data/providers.json", "w") as f:
               json.dump(providers, f, indent=2)
           PY
 
@@ -77,7 +77,7 @@ jobs:
         uses: peter-evans/create-pull-request@v7
         with:
           branch: chore/sync-metadata
-          add-paths: docs/_data/*.json
+          add-paths: src/data/*.json
           commit-message: 'docs: sync parameters and providers with Meteostat Python'
           title: 'docs: sync parameters and providers with Meteostat Python'
-          body: Automated update of `docs/_data/parameters.json` and `docs/_data/providers.json` from `meteostat/meteostat-python@next`.
+          body: Automated update of `src/data/parameters.json` and `src/data/providers.json` from `meteostat/meteostat-python@next`.

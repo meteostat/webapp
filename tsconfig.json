@@ -16,8 +16,7 @@
     "types": ["vite/client", "node"],
     "paths": {
       "~/*": ["./src/*"],
-      "@content/*": ["./plugins/content/*"],
-      "@docs-data/*": ["./docs/_data/*"]
+      "@content/*": ["./plugins/content/*"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.vue", "plugins/**/*.ts", "docs/sidebars.ts"],

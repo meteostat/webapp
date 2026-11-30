@@ -1,5 +1,5 @@
 /**
- * Parameters/providers tables (docs/_data/*.json). Framework-free: used by the
+ * Parameters/providers tables (src/data/*.json). Framework-free: used by the
  * Vue widgets in the browser and by the static fallback HTML at build time.
  */
 

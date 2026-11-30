@@ -88,7 +88,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import raw from '@docs-data/parameters.json';
+import raw from '~/data/parameters.json';
 import { parameterRows, granularities, capitalize, type RawParameter } from '@content/data.ts';
 import { useQueryState } from './useQueryState';
 

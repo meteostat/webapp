@@ -171,7 +171,7 @@ export function changelogHtml(id: string, entries: ChangelogEntry[]): string {
 /* -------------------------------------------------------------------------- */
 
 export function fallbackRenderer(projectRoot: string) {
-  const read = <T>(name: string): T => JSON.parse(fs.readFileSync(path.join(projectRoot, 'docs/_data', name), 'utf8'));
+  const read = <T>(name: string): T => JSON.parse(fs.readFileSync(path.join(projectRoot, 'src/data', name), 'utf8'));
   return (widget: WidgetName, props: Record<string, any>): string => {
     if (widget === 'mermaid') return `<pre class="mermaid-source">${esc(props.code)}</pre>`;
     if (widget === 'parameters-table') {

@@ -10,8 +10,7 @@ export default defineConfig(({ isSsrBuild }) => ({
   resolve: {
     alias: {
       '~/': `${src}/`,
-      '@content/': `${fileURLToPath(new URL('./plugins/content', import.meta.url))}/`,
-      '@docs-data/': `${fileURLToPath(new URL('./docs/_data', import.meta.url))}/`
+      '@content/': `${fileURLToPath(new URL('./plugins/content', import.meta.url))}/`
     }
   },
 

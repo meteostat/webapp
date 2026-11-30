@@ -41,7 +41,7 @@ The sections (tabs in the docs bar) and their order are defined in `sidebars.ts`
 | Cards for the current section | `::doc-cards` |
 | Interface cards (Python, CLI, Datasets, API, …; landing page) | `::interface-cards` |
 | Changelog (entries in `./_changelog/YYYY-MM-DD-slug.md`) | `::changelog{id="bulk"}` (also publishes RSS/Atom feeds) |
-| Parameters / providers tables | `::parameters-table`, `::providers-table` (data in `_data/*.json`) |
+| Parameters / providers tables | `::parameters-table`, `::providers-table` (data in `src/data/*.json`) |
 | Heading anchor | `## 🔌 Access {#access}` |
 | Highlight lines | `# highlight-next-line`, or `# highlight-start` … `# highlight-end` inside a code block |
 | File name on a code block | ` ```python title="example.py" ` |
@@ -59,8 +59,8 @@ Markdown file.
 
 ## Data
 
-`_data/parameters.json` and `_data/providers.json` are generated from Meteostat Python by the
-**Sync Metadata** workflow (`.github/workflows/sync-metadata.yml`), which opens a pull request.
+The parameters and providers tables read `src/data/parameters.json` and `src/data/providers.json`. See
+[`src/data/README.md`](../src/data/README.md) for how they're generated.
 
 `context7.json` is the [Context7](https://context7.com) ownership claim. It's published at `/docs/context7.json`, the
 URL Context7 checks, so don't move or rename it.

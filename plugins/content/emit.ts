@@ -69,7 +69,7 @@ export function emitAll(c: Content, root: string, emit: Emit): void {
 
   // Data files (also the redirect target for dev.meteostat.net/*.json)
   for (const name of ['parameters.json', 'providers.json']) {
-    emit(`docs/${name}`, fs.readFileSync(path.join(root, 'docs/_data', name)));
+    emit(`docs/${name}`, fs.readFileSync(path.join(root, 'src/data', name)));
   }
   // Context7 ownership claim, fetched by Context7 at this fixed URL
   emit('docs/context7.json', fs.readFileSync(path.join(root, 'docs/context7.json')));
