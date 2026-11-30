@@ -8,7 +8,10 @@ export default function rehypeElements() {
   return (tree: Root) => {
     visit(tree, 'element', (node: Element, index, parent) => {
       if (node.tagName === 'table' && parent && index !== undefined && !(parent as Element).properties?.dataTable) {
-        node.properties = { ...node.properties, className: ['table'] };
+        node.properties = {
+          ...node.properties,
+          className: [...((node.properties?.className as string[]) ?? []), 'table']
+        };
         parent.children[index] = {
           type: 'element',
           tagName: 'div',
