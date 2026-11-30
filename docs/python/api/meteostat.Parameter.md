@@ -20,13 +20,18 @@ Please refer to the [full list of parameters](/parameters).
 ## Example
 
 ```python
+from datetime import date
 import meteostat as ms
+
+# Set time period
+start = date(2018, 1, 1)
+end = date(2018, 12, 31)
 
 # Request specific parameters
 ts = ms.daily(
     '10637',
-    start_date,
-    end_date,
+    start,
+    end,
     # highlight-next-line
     parameters=[ms.Parameter.TEMP, ms.Parameter.PRCP]
 )

@@ -20,13 +20,18 @@ Please refer to the [full list of providers](/providers).
 ## Example
 
 ```python
+from datetime import date
 import meteostat as ms
+
+# Set time period
+start = date(2018, 1, 1)
+end = date(2018, 12, 31)
 
 # Request data from specific providers
 ts = ms.daily(
     '10637',
-    start_date,
-    end_date,
+    start,
+    end,
     # highlight-next-line
     providers=[ms.Provider.DWD_DAILY]
 )
