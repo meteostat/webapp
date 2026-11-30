@@ -22,7 +22,7 @@ const STATIONS = [
   { key: 'newYork', id: '72503' },
   { key: 'tokyo', id: '47662' },
   { key: 'moscow', id: '27612' },
-  { key: 'capeTown', id: '68816' }
+  { key: 'adelaide', id: '94672' }
 ];
 
 const result = [];

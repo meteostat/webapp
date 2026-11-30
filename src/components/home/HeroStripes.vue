@@ -380,7 +380,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     "explore": "Explore the station",
     "changeLabel": "{from}–{to} vs. 1961–1990",
     "stations": "Weather stations",
-    "cities": { "berlin": "Berlin", "newYork": "New York", "tokyo": "Tokyo", "moscow": "Moscow", "capeTown": "Cape Town" }
+    "cities": { "berlin": "Berlin", "newYork": "New York", "tokyo": "Tokyo", "moscow": "Moscow", "adelaide": "Adelaide" }
   },
   "de": {
     "subtitle": "Jahresmitteltemperatur, {first}–{last}",
@@ -388,7 +388,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     "explore": "Station ansehen",
     "changeLabel": "{from}–{to} ggü. 1961–1990",
     "stations": "Wetterstationen",
-    "cities": { "berlin": "Berlin", "newYork": "New York", "tokyo": "Tokio", "moscow": "Moskau", "capeTown": "Kapstadt" }
+    "cities": { "berlin": "Berlin", "newYork": "New York", "tokyo": "Tokio", "moscow": "Moskau", "adelaide": "Adelaide" }
   },
   "it": {
     "subtitle": "Temperatura media annua, {first}–{last}",
@@ -396,7 +396,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     "explore": "Esplora la stazione",
     "changeLabel": "{from}–{to} rispetto al 1961–1990",
     "stations": "Stazioni meteo",
-    "cities": { "berlin": "Berlino", "newYork": "New York", "tokyo": "Tokyo", "moscow": "Mosca", "capeTown": "Città del Capo" }
+    "cities": { "berlin": "Berlino", "newYork": "New York", "tokyo": "Tokyo", "moscow": "Mosca", "adelaide": "Adelaide" }
   },
   "es": {
     "subtitle": "Temperatura media anual, {first}–{last}",
@@ -404,7 +404,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     "explore": "Ver la estación",
     "changeLabel": "{from}–{to} frente a 1961–1990",
     "stations": "Estaciones meteorológicas",
-    "cities": { "berlin": "Berlín", "newYork": "Nueva York", "tokyo": "Tokio", "moscow": "Moscú", "capeTown": "Ciudad del Cabo" }
+    "cities": { "berlin": "Berlín", "newYork": "Nueva York", "tokyo": "Tokio", "moscow": "Moscú", "adelaide": "Adelaida" }
   },
   "nl": {
     "subtitle": "Jaargemiddelde temperatuur, {first}–{last}",
@@ -412,7 +412,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     "explore": "Bekijk het station",
     "changeLabel": "{from}–{to} t.o.v. 1961–1990",
     "stations": "Weerstations",
-    "cities": { "berlin": "Berlijn", "newYork": "New York", "tokyo": "Tokio", "moscow": "Moskou", "capeTown": "Kaapstad" }
+    "cities": { "berlin": "Berlijn", "newYork": "New York", "tokyo": "Tokio", "moscow": "Moskou", "adelaide": "Adelaide" }
   },
   "fr": {
     "subtitle": "Température moyenne annuelle, {first}–{last}",
@@ -420,7 +420,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     "explore": "Voir la station",
     "changeLabel": "{from}–{to} par rapport à 1961–1990",
     "stations": "Stations météo",
-    "cities": { "berlin": "Berlin", "newYork": "New York", "tokyo": "Tokyo", "moscow": "Moscou", "capeTown": "Le Cap" }
+    "cities": { "berlin": "Berlin", "newYork": "New York", "tokyo": "Tokyo", "moscow": "Moscou", "adelaide": "Adélaïde" }
   },
   "pt": {
     "subtitle": "Temperatura média anual, {first}–{last}",
@@ -428,7 +428,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     "explore": "Ver a estação",
     "changeLabel": "{from}–{to} vs. 1961–1990",
     "stations": "Estações meteorológicas",
-    "cities": { "berlin": "Berlim", "newYork": "Nova Iorque", "tokyo": "Tóquio", "moscow": "Moscovo", "capeTown": "Cidade do Cabo" }
+    "cities": { "berlin": "Berlim", "newYork": "Nova Iorque", "tokyo": "Tóquio", "moscow": "Moscovo", "adelaide": "Adelaide" }
   },
   "ru": {
     "subtitle": "Среднегодовая температура, {first}–{last}",
@@ -436,7 +436,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     "explore": "Открыть станцию",
     "changeLabel": "{from}–{to} к 1961–1990",
     "stations": "Метеостанции",
-    "cities": { "berlin": "Берлин", "newYork": "Нью-Йорк", "tokyo": "Токио", "moscow": "Москва", "capeTown": "Кейптаун" }
+    "cities": { "berlin": "Берлин", "newYork": "Нью-Йорк", "tokyo": "Токио", "moscow": "Москва", "adelaide": "Аделаида" }
   }
 }
 </i18n>
