@@ -21,9 +21,9 @@ export function onConsentApplies(callback: () => void): void {
       const listener = (data: { gdprApplies?: boolean; listenerId?: number } | null, success: boolean) => {
         if (!success || !data) return;
         if (data.gdprApplies) callback();
-        window.__tcfapi?.('removeEventListener', 2.2, () => undefined, data.listenerId);
+        window.__tcfapi?.('removeEventListener', 2, () => undefined, data.listenerId);
       };
-      window.__tcfapi?.('addEventListener', 2.2, listener);
+      window.__tcfapi?.('addEventListener', 2, listener);
     }
   });
 }
