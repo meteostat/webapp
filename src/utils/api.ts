@@ -21,24 +21,40 @@ export const API_TIMEOUT = 20_000;
 
 export async function fetchJson<T = any>(
   url: string,
-  { timeout = API_TIMEOUT, ...init }: RequestInit & { timeout?: number } = {}
+  { timeout = API_TIMEOUT, signal, ...init }: RequestInit & { timeout?: number } = {}
 ): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeout);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeout);
+  // A caller's signal (e.g. on route change) aborts the request too
+  const abort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) abort();
+  else signal?.addEventListener('abort', abort, { once: true });
+
+  /** Aborted by the caller: rethrow the abort reason, not an ApiError */
+  const failure = (kind: ApiErrorKind, status?: number) =>
+    signal?.aborted && !timedOut
+      ? (signal.reason ?? new DOMException('Aborted', 'AbortError'))
+      : new ApiError(timedOut ? 'timeout' : kind, status);
+
   try {
     let response: Response;
     try {
       response = await fetch(url, { ...init, signal: controller.signal });
     } catch {
-      throw new ApiError(controller.signal.aborted ? 'timeout' : 'network');
+      throw failure('network');
     }
     if (!response.ok) throw new ApiError('http', response.status);
     try {
       return (await response.json()) as T;
     } catch {
-      throw new ApiError(controller.signal.aborted ? 'timeout' : 'parse', response.status);
+      throw failure('parse', response.status);
     }
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 }
