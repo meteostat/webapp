@@ -45,6 +45,12 @@ export default defineComponent({
     border-left: 0;
     border-radius: 0;
     box-shadow: none;
+
+    // Stacked cards share one divider instead of two lines with a gap
+    & + & {
+      margin-top: 0;
+      border-top: 0;
+    }
   }
 
   &-header {
