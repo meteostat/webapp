@@ -10,7 +10,6 @@
 
 <script lang="ts">
 import { defineComponent } from 'vue';
-import { useSettingsStore } from '~/stores/settings';
 
 export default defineComponent({
   name: 'Ad',
@@ -22,16 +21,10 @@ export default defineComponent({
     }
   },
 
-  setup() {
-    const settings = useSettingsStore();
-
-    return { settings };
-  },
-
   mounted() {
     const w = window as any;
     w.adsbygoogle = w.adsbygoogle || [];
-    w.adsbygoogle.requestNonPersonalizedAds = this.settings.personalizedAds === true ? 0 : 1;
+    // Personalization follows the visitor's choice in Google's consent message
     w.adsbygoogle.push({});
   }
 });

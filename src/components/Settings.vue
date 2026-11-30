@@ -84,8 +84,7 @@ export default defineComponent({
     const items = [
       { id: 'imperial', title: 'imperialUnits', text: 'imperialUnitsText' },
       { id: 'model', title: 'modelData', text: 'modelDataText' },
-      { id: 'timezone', title: 'localTimeZone', text: 'localTimeZoneText' },
-      { id: 'personalizedAds', title: 'personalizedAds', text: 'personalizedAdsText' }
+      { id: 'timezone', title: 'localTimeZone', text: 'localTimeZoneText' }
     ] as const;
 
     return { t, locale, settings, items, languages: SUPPORTED_LANGUAGES };
@@ -118,8 +117,6 @@ export default defineComponent({
     "modelDataText": "Fill gaps in time series by replacing missing observations with (less accurate) model data.",
     "localTimeZone": "Local Time Zone",
     "localTimeZoneText": "Show hourly weather data in the local time zone of the respective weather station or place. Otherwise, hourly data is shown in Coordinated Universal Time (UTC).",
-    "personalizedAds": "Personalized Ads",
-    "personalizedAdsText": "Allow Meteostat to personalize content and show more relevant ads.",
     "reset": "Reset",
     "language": "Language",
     "languageText": "Language of the Meteostat website."
@@ -131,8 +128,6 @@ export default defineComponent({
     "modelDataText": "Lücken in Zeitreihen füllen, indem fehlende Beobachtungen durch (weniger genaue) Modelldaten ersetzt werden.",
     "localTimeZone": "Lokale Zeitzone",
     "localTimeZoneText": "Stündliche Wetterdaten in der lokalen Zeitzone der jeweiligen Wetterstation bzw. des Ortes anzeigen. Andernfalls werden stündliche Daten in koordinierter Weltzeit (UTC) angezeigt.",
-    "personalizedAds": "Personalisierte Anzeigen",
-    "personalizedAdsText": "Meteostat erlauben, Inhalte zu personalisieren und relevantere Werbung anzuzeigen.",
     "reset": "Zurücksetzen",
     "language": "Sprache",
     "languageText": "Sprache der Meteostat-Website."
@@ -144,8 +139,6 @@ export default defineComponent({
     "modelDataText": "Riempi le lacune nelle serie temporali sostituendo le osservazioni mancanti con dati del modello (meno precisi).",
     "localTimeZone": "Fuso orario locale",
     "localTimeZoneText": "Mostra i dati meteo orari nel fuso orario locale della stazione meteo o del luogo. Altrimenti, i dati orari vengono mostrati nel tempo coordinato universale (UTC).",
-    "personalizedAds": "Annunci personalizzati",
-    "personalizedAdsText": "Consenti a Meteostat di personalizzare i contenuti e mostrare annunci più pertinenti.",
     "reset": "Ripristina",
     "language": "Lingua",
     "languageText": "Lingua del sito web di Meteostat."
@@ -157,8 +150,6 @@ export default defineComponent({
     "modelDataText": "Rellena los huecos en las series temporales sustituyendo las observaciones que faltan por datos del modelo (menos precisos).",
     "localTimeZone": "Zona horaria local",
     "localTimeZoneText": "Muestra los datos meteorológicos horarios en la zona horaria local de la estación meteorológica o del lugar. De lo contrario, los datos horarios se muestran en tiempo universal coordinado (UTC).",
-    "personalizedAds": "Anuncios personalizados",
-    "personalizedAdsText": "Permite que Meteostat personalice el contenido y muestre anuncios más relevantes.",
     "reset": "Restablecer",
     "language": "Idioma",
     "languageText": "Idioma del sitio web de Meteostat."
@@ -170,8 +161,6 @@ export default defineComponent({
     "modelDataText": "Vul gaten in tijdreeksen op door ontbrekende waarnemingen te vervangen door (minder nauwkeurige) modelgegevens.",
     "localTimeZone": "Lokale tijdzone",
     "localTimeZoneText": "Toon uurgegevens in de lokale tijdzone van het betreffende weerstation of de plaats. Anders worden uurgegevens weergegeven in gecoördineerde wereldtijd (UTC).",
-    "personalizedAds": "Gepersonaliseerde advertenties",
-    "personalizedAdsText": "Sta Meteostat toe om inhoud te personaliseren en relevantere advertenties te tonen.",
     "reset": "Herstellen",
     "language": "Taal",
     "languageText": "Taal van de Meteostat-website."
@@ -183,8 +172,6 @@ export default defineComponent({
     "modelDataText": "Combler les lacunes des séries temporelles en remplaçant les observations manquantes par des données de modèle (moins précises).",
     "localTimeZone": "Fuseau horaire local",
     "localTimeZoneText": "Afficher les données météo horaires dans le fuseau horaire local de la station météo ou du lieu concerné. Sinon, les données horaires sont affichées en temps universel coordonné (UTC).",
-    "personalizedAds": "Publicités personnalisées",
-    "personalizedAdsText": "Autoriser Meteostat à personnaliser le contenu et à afficher des publicités plus pertinentes.",
     "reset": "Réinitialiser",
     "language": "Langue",
     "languageText": "Langue du site web Meteostat."
@@ -197,8 +184,6 @@ export default defineComponent({
     "localTimeZone": "Fuso horário local",
     "localTimeZoneText": "Mostrar os dados meteorológicos horários no fuso horário local da respetiva estação meteorológica ou local. Caso contrário, os dados horários são apresentados em Tempo Universal Coordenado (UTC).",
     "reset": "Repor",
-    "personalizedAds": "Anúncios personalizados",
-    "personalizedAdsText": "Permitir que o Meteostat personalize o conteúdo e mostre anúncios mais relevantes.",
     "language": "Idioma",
     "languageText": "Idioma do site da Meteostat."
   },
@@ -209,8 +194,6 @@ export default defineComponent({
     "modelDataText": "Заполнять пробелы во временных рядах, заменяя отсутствующие наблюдения (менее точными) модельными данными.",
     "localTimeZone": "Местный часовой пояс",
     "localTimeZoneText": "Показывать почасовые данные в местном часовом поясе соответствующей метеостанции или места. В противном случае почасовые данные отображаются во всемирном координированном времени (UTC).",
-    "personalizedAds": "Персонализированная реклама",
-    "personalizedAdsText": "Разрешить Meteostat персонализировать контент и показывать более релевантную рекламу.",
     "reset": "Сброс",
     "language": "Язык",
     "languageText": "Язык сайта Meteostat."

@@ -71,6 +71,17 @@
           </a>
         </template>
       </i18n-t>
+      <!-- Only where Google's consent message applies (EEA, UK, CH) -->
+      <small v-if="consentApplies">
+        ·
+        <button
+          type="button"
+          class="footer-link"
+          @click="showConsentSettings"
+        >
+          {{ t('privacySettings') }}
+        </button>
+      </small>
       <br />
       <i18n-t keypath="$sources" tag="small">
         <template #noaa>
@@ -93,12 +104,13 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref, computed, Ref } from 'vue';
+import { defineComponent, ref, computed, onMounted, Ref } from 'vue';
 import { useRouter, useRoute, RouteLocationNormalizedLoaded } from 'vue-router';
 import { useHead } from '@unhead/vue';
 import { useI18n } from 'vue-i18n';
 import { SUPPORTED_LANGUAGES } from '~/i18n/locales';
 import { alternateLinks } from '~/seo/meta';
+import { onConsentApplies, showConsentSettings } from '~/utils/consent';
 
 export default defineComponent({
   name: 'Footer',
@@ -137,7 +149,11 @@ export default defineComponent({
       link: computed(() => (path.value !== null ? alternateLinks(path.value === '/' ? '' : path.value) : []))
     });
 
-    return { t, lang, languages, i18nLink };
+    // Link to change the ad consent (client-only, known once Google's consent script has loaded)
+    const consentApplies = ref(false);
+    onMounted(() => onConsentApplies(() => (consentApplies.value = true)));
+
+    return { t, lang, languages, i18nLink, consentApplies, showConsentSettings };
   }
 });
 </script>
@@ -157,8 +173,18 @@ footer a {
   color: $dark;
 }
 
-footer a:hover {
+footer a:hover,
+footer .footer-link:hover {
   color: $blue;
+}
+
+// Button that looks like the footer links
+footer .footer-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  color: $dark;
 }
 
 footer ul {
@@ -174,6 +200,7 @@ footer ul a > i {
 <i18n>
 {
   "en": {
+    "privacySettings": "Privacy settings",
     "aboutMeteostat": "About Meteostat",
     "developers": "Developers",
     "language": "Language",
@@ -184,6 +211,7 @@ footer ul a > i {
     "$sources": "Weather data provided by {noaa}, {dwd} and {ec}. Learn more about our {sources}."
   },
   "de": {
+    "privacySettings": "Datenschutz-Einstellungen",
     "aboutMeteostat": "Über Meteostat",
     "developers": "Entwickler",
     "language": "Sprache",
@@ -194,6 +222,7 @@ footer ul a > i {
     "$sources": "Wetterdaten bereitgestellt von {noaa}, {dwd} und {ec}. Erfahren Sie mehr über unsere {sources}."
   },
   "it": {
+    "privacySettings": "Impostazioni privacy",
     "aboutMeteostat": "Informazioni su Meteostat",
     "developers": "Sviluppatori",
     "language": "Lingua",
@@ -204,6 +233,7 @@ footer ul a > i {
     "$sources": "Dati meteo forniti da {noaa}, {dwd} e {ec}. Scopri di più sulle nostre {sources}."
   },
   "es": {
+    "privacySettings": "Configuración de privacidad",
     "aboutMeteostat": "Acerca de Meteostat",
     "developers": "Desarrolladores",
     "language": "Idioma",
@@ -214,6 +244,7 @@ footer ul a > i {
     "$legal": "Copyright © Meteostat. {legal} & {privacy}."
   },
   "nl": {
+    "privacySettings": "Privacy-instellingen",
     "aboutMeteostat": "Over Meteostat",
     "developers": "Ontwikkelaars",
     "language": "Taal",
@@ -224,6 +255,7 @@ footer ul a > i {
     "$sources": "Weergegevens verstrekt door {noaa}, {dwd} en {ec}. Meer informatie over onze {sources}."
   },
   "fr": {
+    "privacySettings": "Paramètres de confidentialité",
     "aboutMeteostat": "À propos de Meteostat",
     "developers": "Développeurs",
     "language": "Langue",
@@ -234,6 +266,7 @@ footer ul a > i {
     "$sources": "Données météorologiques fournies par {noaa}, {dwd} et {ec}. En savoir plus sur nos {sources}."
   },
   "pt": {
+    "privacySettings": "Definições de privacidade",
     "aboutMeteostat": "Sobre o Meteostat",
     "developers": "Programadores",
     "language": "Idioma",
@@ -244,6 +277,7 @@ footer ul a > i {
     "$sources": "Dados meteorológicos fornecidos por {noaa}, {dwd} e {ec}. Saiba mais sobre as nossas {sources}."
   },
   "ru": {
+    "privacySettings": "Настройки конфиденциальности",
     "aboutMeteostat": "О Meteostat",
     "developers": "Разработчики",
     "language": "Язык",
