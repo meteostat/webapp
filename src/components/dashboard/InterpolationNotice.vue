@@ -23,12 +23,10 @@
       <i18n-t keypath="text" tag="p" class="mb-0">
         <template #place>{{ place }}</template>
         <template #lapseRate>
-          <a href="/docs/python/lapse-rate" target="_blank" class="interp-notice-link">{{ t('lapseRate') }}</a>
+          <router-link to="/docs/python/lapse-rate" class="interp-notice-link">{{ t('lapseRate') }}</router-link>
         </template>
         <template #estimated>
-          <a href="/docs/python/interpolation" target="_blank" class="interp-notice-link">{{
-            t('estimated')
-          }}</a>
+          <router-link to="/docs/python/interpolation" class="interp-notice-link">{{ t('estimated') }}</router-link>
         </template>
       </i18n-t>
       <!-- Weather stations the data was interpolated from -->

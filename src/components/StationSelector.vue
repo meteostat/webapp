@@ -159,25 +159,7 @@ const label = computed(() =>
   font-variant-numeric: tabular-nums;
 }
 
-.dropdown-item.active .station-selector-point {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  white-space: normal;
-
-  small {
-    color: var(--ms-muted);
-    font-size: 0.78rem;
-    line-height: 1.4;
-  }
-
-  &.active small {
-    color: inherit;
-    opacity: 0.85;
-  }
-}
-
-.station-selector-distance {
+.dropdown-item.active .station-selector-distance {
   background: rgba(var(--ms-primary-rgb), 0.12);
   color: inherit;
 }
