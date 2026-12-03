@@ -60,6 +60,9 @@
     </button>
   </Teleport>
 
+  <!-- Slot: notice above the data (place pages: interpolated point data) -->
+  <slot name="notice" :sources="sources" />
+
   <!-- Help Modal -->
   <Help :text="t('$manual')" />
 
@@ -104,7 +107,7 @@
     <!-- Climate Data -->
     <Section id="climate" :title="t('climate')">
       <LoadError v-if="normalsError" @retry="fetchNormalsData" />
-      <Climate v-else :key="`${station}-${normals?.length}`" :normals="normals" />
+      <Climate v-else :key="`${station ?? 'point'}-${normals?.length}`" :normals="normals" />
     </Section>
   </div>
 
@@ -160,7 +163,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, defineAsyncComponent } from 'vue';
+import { defineComponent, defineAsyncComponent, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useHead } from '@unhead/vue';
 import { dashboardTitle } from '~/seo/meta';
@@ -184,6 +187,7 @@ import Help from '~/components/Help.vue';
 import Section from '~/components/dashboard/Section.vue';
 import LoadError from '~/components/alerts/LoadError.vue';
 import { fetchJson } from '~/utils/api';
+import { sourceUrl } from '~/utils/source';
 import Ad from '~/components/Ad.vue';
 
 /**
@@ -213,8 +217,9 @@ export default defineComponent({
       type: String,
       default: null
     },
+    // Weather station ID; null: interpolated point data for lat, lon and alt
     station: {
-      type: String,
+      type: String as PropType<string | null>,
       default: null
     },
     lat: {
@@ -265,6 +270,8 @@ export default defineComponent({
     return {
       loadExport: false,
       dataCount: 0,
+      /** Point data: IDs of the weather stations it was interpolated from */
+      sources: [],
       range: this.getRangeFromQuery(),
       pickerAttrs: [
         {
@@ -385,7 +392,7 @@ export default defineComponent({
     // Set URL parameter
     const rawQuery = {
       ...this.getUpdatedQuery(),
-      s: this.$route.name === 'Place' ? this.station : undefined
+      s: this.$route.name === 'Place' ? (this.station ?? undefined) : undefined
     };
     const query = Object.keys(rawQuery)
       .sort()
@@ -404,7 +411,7 @@ export default defineComponent({
      */
     async fetchNormalsData(): Promise<void> {
       // URL
-      let url = `${this.$api}/app/proxy/stations/normals?station=${this.station}`;
+      let url = sourceUrl(this.$api, 'normals', this.station, { lat: this.lat, lon: this.lon, alt: this.alt });
       // Imperial units?
       if (this.settings.imperial) {
         url += '&units=imperial';
@@ -461,8 +468,9 @@ export default defineComponent({
       this.$router.replace({ query: { ...this.$route.query, view: view === 'table' ? 'table' : undefined } });
     },
 
-    onLoaded(dataCount: number): void {
+    onLoaded(dataCount: number, sources: Array<string> = []): void {
       this.dataCount = dataCount;
+      this.sources = sources;
       this.$emit('loaded');
     }
   }

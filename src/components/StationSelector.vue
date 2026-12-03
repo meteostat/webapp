@@ -6,25 +6,41 @@
       data-bs-toggle="dropdown"
       aria-expanded="false"
       :title="t('title')"
-      :aria-label="`${t('title')}: ${selected?.name ?? ''}`"
+      :aria-label="`${t('title')}: ${label}`"
     >
-      <icon :icon="['fas', 'map-marker-alt']" />
-      <span class="station-selector-name text-truncate ms-2">{{ selected?.name }}</span>
+      <icon :icon="['fas', selected ? 'map-marker-alt' : 'crosshairs']" />
+      <span class="station-selector-name text-truncate ms-2">{{ label }}</span>
     </button>
     <ul class="dropdown-menu station-selector-list" :class="{ 'dropdown-menu-end': alignEnd }">
-      <!-- Why pick a station on a place's page -->
-      <li class="station-selector-help">
-        <strong>{{ t('title') }}</strong>
-        <span>{{ t('help', { place }) }}</span>
+      <!-- Interpolated data for the place itself (default) -->
+      <li>
+        <a
+          class="dropdown-item station-selector-point"
+          :class="{ active: !selected }"
+          href="#"
+          @click.prevent="emit('change', null)"
+        >
+          <span class="d-flex align-items-center">
+            <icon :icon="['fas', 'crosshairs']" class="me-2" />
+            <strong class="text-truncate">{{ t('interpolated') }}</strong>
+          </span>
+          <small>{{ t('interpolatedHelp', { place }) }}</small>
+        </a>
       </li>
       <li><hr class="dropdown-divider" /></li>
+      <!-- Measurements of a single nearby station -->
+      <li class="station-selector-help">
+        <strong>{{ t('stations') }}</strong>
+        <span>{{ t('stationsHelp', { place }) }}</span>
+      </li>
       <li v-for="s in stations" :key="s.id">
         <a
           class="dropdown-item d-flex align-items-center"
-          :class="{ active: s.id === selected?.id }"
-          @click="emit('change', s)"
+          :class="{ active: s.id === selected }"
+          href="#"
+          @click.prevent="emit('change', s.id)"
         >
-          <span class="d-inline-block text-truncate me-3" :class="{ 'text-muted': !s.active && s.id !== selected?.id }">
+          <span class="d-inline-block text-truncate me-3" :class="{ 'text-muted': !s.active && s.id !== selected }">
             {{ s.name }}
           </span>
           <span class="station-selector-distance ms-auto">{{ Math.round(s.distance / 1000) }} km</span>
@@ -35,22 +51,30 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 /**
- * Picks the weather station whose data a place's page shows. Places have no measurements of
- * their own, so the menu explains that the data comes from one of the nearby stations.
+ * Picks the source of a place's data: interpolated point data for the place itself (default),
+ * or the measurements of one of the nearby weather stations.
  */
-defineProps<{
+const props = defineProps<{
   /** Name of the place, for the explanation */
   place: string;
   stations: Array<Record<string, any>>;
-  selected: Record<string, any> | null;
+  /** ID of the selected station; null: interpolated point data */
+  selected: string | null;
   /** Open the menu towards the left (near the right edge of the page) */
   alignEnd?: boolean;
 }>();
-const emit = defineEmits<{ change: [station: Record<string, any>] }>();
+const emit = defineEmits<{ change: [station: string | null] }>();
 const { t } = useI18n();
+
+const label = computed(() =>
+  props.selected
+    ? (props.stations.find((s) => s.id === props.selected)?.name ?? props.selected)
+    : t('interpolated')
+);
 </script>
 
 <style lang="scss" scoped>
@@ -106,6 +130,24 @@ const { t } = useI18n();
   }
 }
 
+.station-selector-point {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  white-space: normal;
+
+  small {
+    color: var(--ms-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  &.active small {
+    color: inherit;
+    opacity: 0.85;
+  }
+}
+
 .station-selector-distance {
   flex-shrink: 0;
   padding: 0.15rem 0.4rem;
@@ -117,7 +159,25 @@ const { t } = useI18n();
   font-variant-numeric: tabular-nums;
 }
 
-.dropdown-item.active .station-selector-distance {
+.dropdown-item.active .station-selector-point {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  white-space: normal;
+
+  small {
+    color: var(--ms-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  &.active small {
+    color: inherit;
+    opacity: 0.85;
+  }
+}
+
+.station-selector-distance {
   background: rgba(var(--ms-primary-rgb), 0.12);
   color: inherit;
 }
@@ -126,36 +186,60 @@ const { t } = useI18n();
 <i18n lang="json">
 {
   "en": {
-    "title": "Weather station",
-    "help": "{place} has no measurements of its own. The data comes from a nearby weather station. Pick another one to compare."
+    "title": "Data source",
+    "interpolated": "Interpolated",
+    "interpolatedHelp": "Estimated for {place} from the measurements of nearby weather stations.",
+    "stations": "Weather stations",
+    "stationsHelp": "Actual measurements of a single station near {place}."
   },
   "de": {
-    "title": "Wetterstation",
-    "help": "Für {place} selbst gibt es keine Messungen. Die Daten stammen von einer Wetterstation in der Nähe. Wählen Sie eine andere zum Vergleich."
+    "title": "Datenquelle",
+    "interpolated": "Interpoliert",
+    "interpolatedHelp": "Für {place} geschätzt aus den Messungen von Wetterstationen in der Nähe.",
+    "stations": "Wetterstationen",
+    "stationsHelp": "Tatsächliche Messungen einer einzelnen Station in der Nähe von {place}."
   },
   "it": {
-    "title": "Stazione meteo",
-    "help": "{place} non ha misurazioni proprie. I dati provengono da una stazione meteo vicina. Scegline un'altra per confrontare."
+    "title": "Fonte dei dati",
+    "interpolated": "Interpolati",
+    "interpolatedHelp": "Stimati per {place} dalle misurazioni delle stazioni meteo vicine.",
+    "stations": "Stazioni meteo",
+    "stationsHelp": "Misurazioni effettive di una singola stazione vicino a {place}."
   },
   "es": {
-    "title": "Estación meteorológica",
-    "help": "{place} no tiene mediciones propias. Los datos proceden de una estación meteorológica cercana. Elige otra para comparar."
+    "title": "Fuente de datos",
+    "interpolated": "Interpolados",
+    "interpolatedHelp": "Estimados para {place} a partir de las mediciones de estaciones meteorológicas cercanas.",
+    "stations": "Estaciones meteorológicas",
+    "stationsHelp": "Mediciones reales de una sola estación cerca de {place}."
   },
   "nl": {
-    "title": "Weerstation",
-    "help": "{place} heeft zelf geen metingen. De gegevens komen van een weerstation in de buurt. Kies een ander station om te vergelijken."
+    "title": "Gegevensbron",
+    "interpolated": "Geïnterpoleerd",
+    "interpolatedHelp": "Geschat voor {place} op basis van de metingen van weerstations in de buurt.",
+    "stations": "Weerstations",
+    "stationsHelp": "Werkelijke metingen van één station in de buurt van {place}."
   },
   "fr": {
-    "title": "Station météo",
-    "help": "{place} n'a pas de mesures propres. Les données proviennent d'une station météo proche. Choisissez-en une autre pour comparer."
+    "title": "Source des données",
+    "interpolated": "Interpolées",
+    "interpolatedHelp": "Estimées pour {place} à partir des mesures des stations météo proches.",
+    "stations": "Stations météo",
+    "stationsHelp": "Mesures réelles d'une seule station proche de {place}."
   },
   "pt": {
-    "title": "Estação meteorológica",
-    "help": "{place} não tem medições próprias. Os dados vêm de uma estação meteorológica próxima. Escolha outra para comparar."
+    "title": "Fonte dos dados",
+    "interpolated": "Interpolados",
+    "interpolatedHelp": "Estimados para {place} a partir das medições de estações meteorológicas próximas.",
+    "stations": "Estações meteorológicas",
+    "stationsHelp": "Medições reais de uma única estação perto de {place}."
   },
   "ru": {
-    "title": "Метеостанция",
-    "help": "Для {place} нет собственных измерений. Данные поступают с ближайшей метеостанции. Выберите другую для сравнения."
+    "title": "Источник данных",
+    "interpolated": "Интерполяция",
+    "interpolatedHelp": "Оценка для {place} по измерениям ближайших метеостанций.",
+    "stations": "Метеостанции",
+    "stationsHelp": "Фактические измерения одной метеостанции рядом с {place}."
   }
 }
 </i18n>

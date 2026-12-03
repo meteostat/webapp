@@ -69,7 +69,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, defineAsyncComponent } from 'vue';
+import { defineComponent, defineAsyncComponent, type PropType } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { parseISO, format } from 'date-fns';
 import { useSettingsStore } from '~/stores/settings';
@@ -82,6 +82,7 @@ import Chart from '../../charts/Chart.vue';
 import { tsTooltips, tsPointRadius, tsScales } from '../../charts/timeseries.config';
 import Ad from '~/components/Ad.vue';
 import { fetchJson } from '~/utils/api';
+import { sourceUrl } from '~/utils/source';
 
 /**
  * Async Components
@@ -111,8 +112,9 @@ export default defineComponent({
   mixins: [DataMixin],
 
   props: {
+    // Weather station ID; null: interpolated point data for lat, lon and alt
     station: {
-      type: String,
+      type: String as PropType<string | null>,
       default: null
     },
     lat: {
@@ -169,7 +171,7 @@ export default defineComponent({
 
   data() {
     return {
-      meta: {},
+      meta: {} as Record<string, any>,
       error: false,
       data: []
     };
@@ -447,7 +449,7 @@ export default defineComponent({
       // Start loading
       this.$loading('daily');
       // Data URL
-      let url = `${this.$api}/app/proxy/stations/daily?station=${this.station}`;
+      let url = sourceUrl(this.$api, 'daily', this.station, { lat: this.lat, lon: this.lon, alt: this.alt });
       if (!this.settings.model) {
         url += '&model=0';
       }
@@ -469,7 +471,8 @@ export default defineComponent({
         this.$loaded('daily');
         // After rendering: the page reads the new sections for its section bar
         await this.$nextTick();
-        this.$emit('loaded', this.data?.length ?? 0);
+        // Point data: the weather stations it was interpolated from
+        this.$emit('loaded', this.data?.length ?? 0, this.meta?.stations ?? []);
       }
     }
   }

@@ -40,7 +40,10 @@ import {
   faChartLine,
   faCopy,
   faCheck,
-  faPlus
+  faPlus,
+  faCrosshairs,
+  faCircleInfo,
+  faChevronDown
 } from '@fortawesome/free-solid-svg-icons';
 import {
   faPatreon,
@@ -90,6 +93,9 @@ library.add(
   faCopy,
   faCheck,
   faPlus,
+  faCrosshairs,
+  faCircleInfo,
+  faChevronDown,
   faPatreon,
   faPaypal,
   faGithub,

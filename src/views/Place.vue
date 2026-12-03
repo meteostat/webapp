@@ -6,16 +6,15 @@
     <div class="container my-4">
       <div class="row gy-4">
         <div class="col-12 col-lg-8">
-          <!-- Dashboard -->
+          <!-- Dashboard: interpolated point data for the place, or a nearby station's data (?s=) -->
           <Dashboard
-            v-if="selectedStation"
+            :key="station ?? 'point'"
             :name="meta.name"
-            :station="selectedStation.id"
+            :station="station"
             :lat="meta.location.latitude"
             :lon="meta.location.longitude"
             :alt="meta.location.elevation"
             :tz="meta.timezone"
-            :key="selectedStation.id"
             @loaded="updateNavbarItems()"
           >
             <!-- Phones: the sub-navbar is full, so the picker stays in the toolbar -->
@@ -23,29 +22,31 @@
               <StationSelector
                 class="d-md-none"
                 :place="meta.name"
-              :stations="nearbyStations"
-                :selected="selectedStation"
+                :stations="nearbyStations"
+                :selected="station"
                 @change="changeStation"
               />
             </template>
+            <!-- Be transparent about interpolated data -->
+            <template v-if="!station" v-slot:notice="{ sources }">
+              <InterpolationNotice :place="meta.name" :sources="sources" :stations="nearbyStations" />
+            </template>
           </Dashboard>
-          <!-- Station picker in the sub-navbar (md and up), left of the date range -->
-          <Teleport v-if="selectedStation" defer to="#location-bar-actions">
+          <!-- Source picker in the sub-navbar (md and up), left of the date range -->
+          <Teleport defer to="#location-bar-actions">
             <StationSelector
               class="location-bar-station d-none d-md-block"
               :place="meta.name"
               :stations="nearbyStations"
-              :selected="selectedStation"
+              :selected="station"
               align-end
               @change="changeStation"
             />
           </Teleport>
-          <!-- Nearby stations failed: no station to show -->
-          <LoadError v-else-if="stationsError" @retry="retryStations" />
         </div>
         <div class="col-12 col-lg-4">
           <!-- Meta Data -->
-          <Meta ref="metaPanel" :data="meta" @loaded="setNearbyStations" @error="stationsError = true" />
+          <Meta :data="meta" @loaded="nearbyStations = $event" />
           <!-- Ads -->
           <AdStickyTop />
         </div>
@@ -71,11 +72,13 @@ import NotFound from '~/views/NotFound.vue';
 import LoadError from '~/components/alerts/LoadError.vue';
 import StationSelector from '~/components/StationSelector.vue';
 import { fetchJson, ApiError } from '~/utils/api';
+import { isStationId } from '~/utils/source';
 
 /**
  * Async Components
  */
 const Dashboard = defineAsyncComponent(() => import('~/components/dashboard/Dashboard.vue'));
+const InterpolationNotice = defineAsyncComponent(() => import('~/components/dashboard/InterpolationNotice.vue'));
 
 export default defineComponent({
   name: 'Place',
@@ -86,6 +89,7 @@ export default defineComponent({
     Navbar,
     Meta,
     Dashboard,
+    InterpolationNotice,
     AdStickyTop,
     NotFound
   },
@@ -133,10 +137,16 @@ export default defineComponent({
 
   data(): Record<string, any> {
     return {
-      nearbyStations: [],
-      selectedStation: null,
-      stationsError: false
+      nearbyStations: []
     };
+  },
+
+  computed: {
+    /** Selected weather station (?s=); null: interpolated point data for the place */
+    station(): string | null {
+      const id = this.$route.query.s;
+      return isStationId(id) ? id : null;
+    }
   },
 
   async mounted(): Promise<void> {
@@ -173,34 +183,13 @@ export default defineComponent({
       (this.$refs as any).subnav.updateItems();
     },
 
-    retryStations(): void {
-      this.stationsError = false;
-      (this.$refs as any).metaPanel?.fetchStations();
-    },
-
-    setNearbyStations(stations: Array<any>) {
-      this.nearbyStations = stations;
-      const stationId = this.$route.query.s;
-      this.selectedStation =
-        stationId?.length === 5
-          ? stations.filter((station) => station.id === stationId)[0]
-          : stations.filter((station) => station.active)[0] || stations[0];
-    },
-
-    changeStation(station: any) {
-      this.selectedStation = station;
-    }
-  },
-
-  watch: {
-    '$route.query.s': {
-      handler(to) {
-        if (this.nearbyStations?.length && this.selectedStation && to && to !== this.selectedStation.id) {
-          this.changeStation(this.nearbyStations.filter((station: any) => station.id === to)[0]);
-        }
-      },
-      deep: true,
-      immediate: true
+    /** Switch the data source (null: interpolated point data); kept in the URL (?s=) */
+    changeStation(station: string | null): void {
+      if (station === this.station) return;
+      // Sorted keys, like the dashboard's own query update (its push is then a duplicate, not a second entry)
+      const raw: Record<string, any> = { ...this.$route.query, s: station ?? undefined };
+      const query = Object.fromEntries(Object.keys(raw).sort().map((key) => [key, raw[key]]));
+      this.$router.push({ query });
     }
   }
 });
