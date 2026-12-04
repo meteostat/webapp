@@ -15,7 +15,7 @@
         <span v-for="w in [92, 100, 76, 0, 88, 95, 60]" :key="w" :style="{ width: `${w}%` }" :class="{ gap: !w }" />
       </div>
 
-      <!-- Below xl, where the rail (and its ad) is hidden -->
+      <!-- All screen sizes; on xl and up, the rail has a second ad -->
       <DocsAd v-if="page" placement="article" />
 
       <footer v-if="page" class="doc-footer">

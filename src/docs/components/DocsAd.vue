@@ -12,22 +12,23 @@ import { useRoute } from 'vue-router';
 import Ad from '~/components/Ad.vue';
 
 /**
- * AdSense units on docs pages, one per screen size:
+ * AdSense units on docs pages:
  *
- *  - rail:    below the "On this page" rail (xl and up)
- *  - article: after the article content (below xl, where the rail is hidden)
+ *  - rail:    below the "On this page" rail (xl and up, where the rail is shown)
+ *  - article: after the article content (all screen sizes)
  *
- * An ad in a hidden container has no width, which AdSense rejects, so each placement is only
- * rendered where it is shown. Client-only, so pre-rendered pages and hydration agree.
+ * An ad in a hidden container has no width, which AdSense rejects, so the rail placement is only
+ * rendered where the rail is shown. Client-only, so pre-rendered pages and hydration agree.
  */
 const props = defineProps<{ placement: 'rail' | 'article' }>();
 
 /** Same unit as the station/place sidebar; give the article placement its own unit for separate reporting */
 const SLOT_ID = '3216865845';
 
+/** Screens a placement is rendered on (all: the article always has a width) */
 const MEDIA = {
   rail: '(min-width: 1200px)',
-  article: '(max-width: 1199.98px)'
+  article: 'all'
 };
 
 const route = useRoute();
