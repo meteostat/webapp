@@ -51,7 +51,6 @@ import {
   faGithub,
   faLinkedin,
   faLinkedinIn,
-  faTwitter,
   faFacebookF,
   faMedium
 } from '@fortawesome/free-brands-svg-icons';
@@ -101,7 +100,6 @@ library.add(
   faGithub,
   faLinkedin,
   faLinkedinIn,
-  faTwitter,
   faFacebookF,
   faMedium,
   faArrowRight
