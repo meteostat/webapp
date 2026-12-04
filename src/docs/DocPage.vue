@@ -15,6 +15,9 @@
         <span v-for="w in [92, 100, 76, 0, 88, 95, 60]" :key="w" :style="{ width: `${w}%` }" :class="{ gap: !w }" />
       </div>
 
+      <!-- Below xl, where the rail (and its ad) is hidden -->
+      <DocsAd v-if="page" placement="article" />
+
       <footer v-if="page" class="doc-footer">
         <a v-if="meta.editUrl" :href="meta.editUrl" target="_blank" rel="noopener noreferrer" class="doc-footer-link">
           <svg
@@ -58,7 +61,7 @@
     <aside class="doc-aside" aria-label="On this page">
       <div class="doc-aside-inner">
         <DocsToc v-if="page && page.toc.length" :items="page.toc" variant="rail" />
-        <DocsAd />
+        <DocsAd placement="rail" />
       </div>
     </aside>
   </div>
