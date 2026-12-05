@@ -46,6 +46,29 @@ export const DASHBOARD_TITLE: Localized = {
   ru: 'Архив погоды и климат'
 };
 
+/** Weather maps page */
+const MAPS_TITLE: Localized = {
+  en: 'Weather Maps',
+  de: 'Wetterkarten',
+  it: 'Mappe meteo',
+  es: 'Mapas meteorológicos',
+  nl: 'Weerkaarten',
+  fr: 'Cartes météo',
+  pt: 'Mapas meteorológicos',
+  ru: 'Карты погоды'
+};
+
+const MAPS_DESCRIPTION: Localized = {
+  en: 'Interactive map of the latest weather observations from thousands of weather stations worldwide: temperature, precipitation, wind, pressure and more.',
+  de: 'Interaktive Karte mit den aktuellen Wetterbeobachtungen tausender Wetterstationen weltweit: Temperatur, Niederschlag, Wind, Luftdruck und mehr.',
+  it: 'Mappa interattiva delle ultime osservazioni meteo di migliaia di stazioni in tutto il mondo: temperatura, precipitazioni, vento, pressione e altro.',
+  es: 'Mapa interactivo con las últimas observaciones de miles de estaciones meteorológicas de todo el mundo: temperatura, precipitación, viento, presión y más.',
+  nl: 'Interactieve kaart met de nieuwste weerwaarnemingen van duizenden weerstations wereldwijd: temperatuur, neerslag, wind, luchtdruk en meer.',
+  fr: 'Carte interactive des dernières observations de milliers de stations météo dans le monde : température, précipitations, vent, pression et plus encore.',
+  pt: 'Mapa interativo com as últimas observações de milhares de estações meteorológicas em todo o mundo: temperatura, precipitação, vento, pressão e mais.',
+  ru: 'Интерактивная карта последних наблюдений тысяч метеостанций по всему миру: температура, осадки, ветер, давление и многое другое.'
+};
+
 const STATION_DESCRIPTION: Localized = {
   en: 'Historical weather and climate data for the weather station {name} ({country}) with information on temperature, precipitation and more.',
   de: 'Wetterrückblick und Klimadaten für die Wetterstation {name} ({country}) mit Informationen zu Temperatur, Niederschlag und mehr.',
@@ -83,6 +106,9 @@ export function pageTitle(...parts: string[]): string {
 export const appTitle = (locale: string): string => pageTitle(pick(APP_TITLE, locale));
 export const appDescription = (locale: string): string => pick(APP_DESCRIPTION, locale);
 export const dashboardTitle = (name: string, locale: string): string => pageTitle(name, pick(DASHBOARD_TITLE, locale));
+
+export const mapsTitle = (locale: string): string => pageTitle(pick(MAPS_TITLE, locale));
+export const mapsDescription = (locale: string): string => pick(MAPS_DESCRIPTION, locale);
 
 /** Station names are localized objects ({ en: 'Frankfurt Airport', de: 'Frankfurt Flughafen' }) */
 export const stationName = (name: Localized, locale: string): string => pick(name, locale);

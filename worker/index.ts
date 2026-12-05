@@ -24,6 +24,8 @@ import {
   stationName,
   stationDescription,
   placeDescription,
+  mapsTitle,
+  mapsDescription,
   localizedUrl,
   alternateLinks,
   SITE_URL
@@ -252,6 +254,9 @@ async function legacyPlaceRedirect(locale: string, placemark: string, url: URL):
 async function resolvePage(locale: string, path: string, url: URL): Promise<Response | PageMeta> {
   if (path === '/') return defaultPage(locale, '', true);
   if (TRANSLATED_STATIC_PAGES.has(path)) return defaultPage(locale, path, true);
+  if (path === '/maps') {
+    return { ...defaultPage(locale, path, true), title: mapsTitle(locale), description: mapsDescription(locale) };
+  }
   if (LEGAL_PAGES[path]) return redirect(new URL(LEGAL_PAGES[path], url), 301);
 
   const segments = path.slice(1).split('/').map(decodeURIComponent);

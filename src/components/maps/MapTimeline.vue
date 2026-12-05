@@ -1,0 +1,542 @@
+<template>
+  <div class="map-timeline">
+    <div class="map-timeline-bar">
+      <div class="map-timeline-buttons">
+        <button
+          type="button"
+          class="map-timeline-button d-none d-sm-grid"
+          :title="labels.first"
+          :aria-label="labels.first"
+          :disabled="modelValue <= 0"
+          @click="go(0)"
+        >
+          <icon :icon="['fas', 'backward-step']" />
+        </button>
+        <button
+          type="button"
+          class="map-timeline-button"
+          :title="labels.previous"
+          :aria-label="labels.previous"
+          :disabled="modelValue <= 0"
+          @click="go(modelValue - 1)"
+        >
+          <icon :icon="['fas', 'chevron-left']" />
+        </button>
+        <button
+          type="button"
+          class="map-timeline-button map-timeline-play"
+          :title="playing ? labels.pause : labels.play"
+          :aria-label="playing ? labels.pause : labels.play"
+          :disabled="steps.length < 2"
+          @click="playing ? pause() : play()"
+        >
+          <icon :icon="['fas', playing ? 'pause' : 'play']" />
+        </button>
+      </div>
+
+      <!-- Track: hour ticks, labels and the slider on top -->
+      <div class="map-timeline-track">
+        <div class="map-timeline-ticks" aria-hidden="true">
+          <span
+            v-for="tick in ticks"
+            :key="tick.index"
+            class="map-timeline-tick"
+            :class="{ major: tick.label, day: tick.day, wide: tick.wide, future: tick.index > modelValue }"
+            :style="{ '--position': tick.position }"
+          >
+            <span v-if="tick.label" class="map-timeline-label">{{ tick.label }}</span>
+          </span>
+        </div>
+        <input
+          class="map-timeline-range"
+          type="range"
+          min="0"
+          :max="Math.max(0, steps.length - 1)"
+          step="1"
+          :value="modelValue"
+          :aria-label="labels.time"
+          :aria-valuetext="bubble.title"
+          :style="{ '--position': position }"
+          @input="onInput"
+        />
+        <!-- Selected time, above the handle -->
+        <div class="map-timeline-bubble" :style="{ '--position': position }" aria-hidden="true">
+          <strong>{{ bubble.title }}</strong>
+          <span>{{ bubble.subtitle }}</span>
+        </div>
+      </div>
+
+      <div class="map-timeline-buttons">
+        <button
+          type="button"
+          class="map-timeline-button"
+          :title="labels.next"
+          :aria-label="labels.next"
+          :disabled="modelValue >= steps.length - 1"
+          @click="go(modelValue + 1)"
+        >
+          <icon :icon="['fas', 'chevron-right']" />
+        </button>
+        <button
+          type="button"
+          class="map-timeline-latest"
+          :class="{ active: modelValue === steps.length - 1 }"
+          :title="labels.latest"
+          @click="go(steps.length - 1)"
+        >
+          <span class="map-timeline-live" aria-hidden="true" />
+          {{ labels.now }}
+        </button>
+      </div>
+    </div>
+    <!-- Legend -->
+    <slot />
+  </div>
+</template>
+
+<script lang="ts">
+import { defineComponent, type PropType } from 'vue';
+
+/** Time a step is shown while playing */
+const PLAY_INTERVAL = 700;
+const HOUR = 60 * 60 * 1000;
+
+export interface TimelineLabels {
+  time: string;
+  first: string;
+  previous: string;
+  next: string;
+  play: string;
+  pause: string;
+  latest: string;
+  now: string;
+  localTime: string;
+}
+
+/**
+ * Timeline of the map: hourly steps (ms since epoch) and the latest observations as the last step.
+ * v-model is the index of the selected step.
+ */
+export default defineComponent({
+  name: 'MapTimeline',
+
+  props: {
+    steps: {
+      type: Array as PropType<number[]>,
+      required: true
+    },
+    modelValue: {
+      type: Number,
+      required: true
+    },
+    locale: {
+      type: String,
+      default: 'en'
+    },
+    labels: {
+      type: Object as PropType<TimelineLabels>,
+      required: true
+    },
+    /** Shown in the bubble below the time, e.g. the number of stations */
+    info: {
+      type: String,
+      default: ''
+    }
+  },
+
+  emits: ['update:modelValue'],
+
+  data() {
+    return {
+      playing: false,
+      timer: undefined as ReturnType<typeof setInterval> | undefined
+    };
+  },
+
+  computed: {
+    /** Position of a step on the track, 0 … 1 */
+    last(): number {
+      return Math.max(1, this.steps.length - 1);
+    },
+
+    position(): number {
+      return this.modelValue / this.last;
+    },
+
+    ticks(): Array<{ index: number; position: number; label: string; day: boolean; wide: boolean }> {
+      const weekday = new Intl.DateTimeFormat(this.locale, { weekday: 'short' });
+      const isLatest = (index: number) => index === this.steps.length - 1 && this.steps[index] % HOUR !== 0;
+      return this.steps.map((time, index) => {
+        const hour = new Date(time).getHours();
+        const day = hour === 0 && !isLatest(index);
+        // Labels every 6 hours (every 12 on narrow screens: "wide"), the weekday at midnight
+        const major = !isLatest(index) && hour % 6 === 0;
+        return {
+          index,
+          position: index / this.last,
+          label: day ? weekday.format(time) : major ? String(hour) : '',
+          day,
+          wide: day || hour % 12 === 0
+        };
+      });
+    },
+
+    bubble(): { title: string; subtitle: string } {
+      const time = this.steps[this.modelValue];
+      if (time === undefined) return { title: '', subtitle: '' };
+      const title = new Date(time).toLocaleString(this.locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      const latest = this.modelValue === this.steps.length - 1;
+      const subtitle = [latest ? this.labels.latest : this.labels.localTime, this.info].filter(Boolean).join(' · ');
+      return { title, subtitle };
+    }
+  },
+
+  watch: {
+    steps() {
+      // New data while playing: keep going from the current step
+      if (this.modelValue > this.steps.length - 1) this.go(this.steps.length - 1);
+    }
+  },
+
+  beforeUnmount() {
+    this.pause();
+  },
+
+  methods: {
+    go(index: number) {
+      const clamped = Math.min(Math.max(0, index), this.steps.length - 1);
+      if (clamped !== this.modelValue) this.$emit('update:modelValue', clamped);
+    },
+
+    onInput(event: Event) {
+      this.pause();
+      this.go(Number((event.target as HTMLInputElement).value));
+    },
+
+    play() {
+      // From the start if the latest step is selected
+      if (this.modelValue >= this.steps.length - 1) this.go(0);
+      this.playing = true;
+      this.timer = setInterval(() => {
+        if (this.modelValue >= this.steps.length - 1) {
+          this.pause();
+          return;
+        }
+        this.go(this.modelValue + 1);
+      }, PLAY_INTERVAL);
+    },
+
+    pause() {
+      this.playing = false;
+      clearInterval(this.timer);
+    }
+  }
+});
+</script>
+
+<style lang="scss" scoped>
+@import '~/style/variables';
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/mixins';
+
+// Slider thumb; ticks and the bubble use the same geometry
+$thumb: 14px;
+
+.map-timeline {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.map-timeline-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 52px;
+  padding: 0 0.45rem;
+  border: 1px solid var(--ms-border);
+  border-radius: var(--ms-radius-lg);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--ms-shadow);
+  backdrop-filter: blur(8px);
+}
+
+.map-timeline-buttons {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.map-timeline-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ms-muted);
+  font-size: 0.8rem;
+
+  &:hover:not(:disabled) {
+    background: var(--ms-surface-2);
+    color: var(--ms-ink);
+  }
+
+  &:disabled {
+    color: var(--ms-border-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ms-primary);
+    outline-offset: 1px;
+  }
+}
+
+.map-timeline-play {
+  width: 34px;
+  height: 34px;
+  margin-left: 0.15rem;
+  border-radius: 50%;
+  background: var(--ms-ink);
+  color: #fff;
+
+  &:hover:not(:disabled) {
+    background: #000;
+    color: #fff;
+  }
+}
+
+.map-timeline-latest {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 30px;
+  margin-left: 0.15rem;
+  padding: 0 0.65rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ms-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &:hover {
+    border-color: var(--ms-border-strong);
+    color: var(--ms-ink);
+  }
+
+  &.active {
+    border-color: rgba($success, 0.35);
+    background: rgba($success, 0.08);
+    color: darken($success, 10%);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ms-primary);
+    outline-offset: 1px;
+  }
+}
+
+.map-timeline-live {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ms-border-strong);
+
+  .active & {
+    background: $success;
+    box-shadow: 0 0 0 3px rgba($success, 0.18);
+  }
+}
+
+/* Track */
+.map-timeline-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.map-timeline-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+// Position along the slider's usable width (the thumb's center never reaches the edges)
+@mixin along-track {
+  left: calc(#{$thumb * 0.5} + (100% - #{$thumb}) * var(--position));
+}
+
+.map-timeline-tick {
+  @include along-track;
+
+  position: absolute;
+  bottom: 12px;
+  width: 1px;
+  height: 5px;
+  background: var(--ms-border-strong);
+
+  &.major {
+    height: 8px;
+    background: var(--ms-subtle);
+  }
+
+  &.day {
+    height: 12px;
+    background: var(--ms-muted);
+  }
+
+  &.future {
+    opacity: 0.5;
+  }
+}
+
+.map-timeline-label {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 0;
+  transform: translateX(-50%);
+  color: var(--ms-muted);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+
+  .day & {
+    color: var(--ms-ink);
+    font-weight: 600;
+  }
+}
+
+// Narrow screens: labels every 12 hours
+@include media-breakpoint-down(sm) {
+  .map-timeline-tick:not(.wide) .map-timeline-label {
+    display: none;
+  }
+}
+
+.map-timeline-range {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  left: 0;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+
+  &::-webkit-slider-runnable-track {
+    height: 2px;
+    border-radius: 1px;
+    background: linear-gradient(
+      to right,
+      var(--ms-ink) 0,
+      var(--ms-ink) calc(#{$thumb * 0.5} + (100% - #{$thumb}) * var(--position)),
+      var(--ms-border) 0
+    );
+  }
+
+  &::-moz-range-track {
+    height: 2px;
+    border-radius: 1px;
+    background: var(--ms-border);
+  }
+
+  &::-moz-range-progress {
+    height: 2px;
+    background: var(--ms-ink);
+  }
+
+  &::-webkit-slider-thumb {
+    width: $thumb;
+    height: $thumb;
+    margin-top: -6px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--ms-ink);
+    box-shadow: 0 1px 4px rgba(15, 27, 45, 0.35);
+    appearance: none;
+  }
+
+  &::-moz-range-thumb {
+    width: $thumb;
+    height: $thumb;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--ms-ink);
+    box-shadow: 0 1px 4px rgba(15, 27, 45, 0.35);
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::-webkit-slider-thumb {
+      box-shadow: 0 0 0 3px rgba(var(--ms-primary-rgb), 0.45);
+    }
+
+    &::-moz-range-thumb {
+      box-shadow: 0 0 0 3px rgba(var(--ms-primary-rgb), 0.45);
+    }
+  }
+}
+
+.map-timeline-bubble {
+  @include along-track;
+
+  position: absolute;
+  bottom: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--ms-shadow);
+  line-height: 1.2;
+  white-space: nowrap;
+  // Centered on the handle, but kept inside the track at both ends
+  transform: translateX(calc(var(--position) * -100%));
+  pointer-events: none;
+
+  strong {
+    color: var(--ms-ink);
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    color: var(--ms-subtle);
+    font-size: 0.65rem;
+  }
+
+  // Pointer to the handle
+  &::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: clamp(10px, calc(var(--position) * 100%), calc(100% - 10px));
+    border: 5px solid transparent;
+    border-top-color: #fff;
+    transform: translateX(-50%);
+    filter: drop-shadow(0 1px 0 var(--ms-border));
+  }
+}
+</style>

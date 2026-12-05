@@ -96,6 +96,9 @@
             <router-link class="nav-item" :to="$lp('/')" active-class="" exact-active-class="router-link-active">
               <span class="nav-link">{{ t('home') }}</span>
             </router-link>
+            <router-link class="nav-item" :to="$lp('/maps')">
+              <span class="nav-link">{{ t('maps') }}</span>
+            </router-link>
             <router-link class="nav-item" :to="$lp('/patrons')">
               <span class="nav-link">{{ t('patrons') }}</span>
             </router-link>

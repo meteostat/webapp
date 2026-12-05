@@ -125,6 +125,7 @@ import { useI18n } from 'vue-i18n';
 import { parseISO, format } from 'date-fns';
 import { Store } from 'pinia';
 import { useSettingsStore } from '~/stores/settings';
+import { conditionIcon } from '~/utils/conditions';
 
 export default {
   name: 'HourlyTable',
@@ -267,67 +268,7 @@ export default {
       this.count += this.display;
     },
     getWeatherIcon(code: number): string {
-      let icon = 'na';
-      switch (code) {
-        case 1:
-          icon = 'day-sunny';
-          break;
-        case 2:
-          icon = 'day-cloudy';
-          break;
-        case 3:
-        case 4:
-          icon = 'cloudy';
-          break;
-        case 5:
-        case 6:
-          icon = 'fog';
-          break;
-        case 7:
-        case 8:
-        case 9:
-          icon = 'rain';
-          break;
-        case 10:
-        case 11:
-        case 12:
-        case 13:
-          icon = 'sleet';
-          break;
-        case 14:
-        case 15:
-        case 16:
-          icon = 'snow';
-          break;
-        case 17:
-        case 18:
-          icon = 'rain-wind';
-          break;
-        case 19:
-        case 20:
-          icon = 'showers';
-          break;
-        case 21:
-        case 22:
-          icon = 'snow-wind';
-          break;
-        case 23:
-          icon = 'lightning';
-          break;
-        case 24:
-          icon = 'hail';
-          break;
-        case 25:
-        case 26:
-          icon = 'thunderstorm';
-          break;
-        case 27:
-          icon = 'strong-wind';
-          break;
-        default:
-          icon = 'na';
-      }
-      return icon;
+      return conditionIcon(code);
     }
   }
 };

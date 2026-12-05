@@ -82,6 +82,11 @@ const appRoutes: RouteRecordRaw[] = [
     redirect: (to) => ({ name: 'PlaceLegacy', params: { id: to.params.id } })
   },
   {
+    path: 'maps',
+    name: 'Maps',
+    component: (): Promise<any> => import('~/views/Maps.vue')
+  },
+  {
     path: 'donate',
     name: 'Donate',
     component: (): Promise<any> => import('~/views/Donate.vue')
