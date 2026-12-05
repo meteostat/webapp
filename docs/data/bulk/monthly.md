@@ -25,7 +25,7 @@ Each file contains **one row group per year**, with rows sorted by station, then
 More information on the data formats and weather condition codes is available [here](/formats).
 
 :::tip[Geographical Coordinates]
-The Parquet files only contain the station ID, but not the geographical coordinates. To retrieve the coordinates, please download the [weather station database](/data/weather-stations) and join it based on the station ID.
+The Parquet files only contain the station ID, but not the geographical coordinates. To retrieve the coordinates, please download the [weather stations](/data/weather-stations#parquet) Parquet file and join it based on the station ID.
 :::
 
 ### Data Sources
