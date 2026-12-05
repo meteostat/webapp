@@ -125,7 +125,7 @@ export default defineComponent({
     const lang = languages.filter((l) => l.locale === locale.value)[0];
 
     // Translateable routes
-    const translateableRoutes = ['Home', 'Station', 'Place', 'Patrons', 'Donate', 'About', 'Support'];
+    const translateableRoutes = ['Home', 'Station', 'Place', 'Maps', 'Patrons', 'Donate', 'About', 'Support'];
 
     // Current router path
     let path: Ref<string | null> = ref(null);

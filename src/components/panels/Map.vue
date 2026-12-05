@@ -5,7 +5,7 @@
 </template>
 
 <script lang="ts">
-import useLeaflet, { TILE_URL } from '../../utils/leaflet';
+import useLeaflet, { TILE_URL, TILE_ATTRIBUTION, TILE_MAX_ZOOM } from '../../utils/leaflet';
 import '../../../node_modules/leaflet/dist/leaflet.css';
 
 export default {
@@ -36,9 +36,8 @@ export default {
     map.attributionControl.setPrefix(false);
 
     L.tileLayer(TILE_URL, {
-      maxZoom: 18,
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/" target="_blank">OpenStreetMap</a> contributors, <a href="https://carto.com/attribution" target="_blank">CARTO</a>',
+      maxZoom: TILE_MAX_ZOOM,
+      attribution: TILE_ATTRIBUTION,
       id: 'osm'
     }).addTo(map);
 

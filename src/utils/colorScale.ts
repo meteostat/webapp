@@ -114,6 +114,20 @@ const presScale: Array<string> = [
   '#8c1c56'
 ];
 
+/**
+ * Linear RGB interpolation between color stops, e.g. buildScale(['#ffffff', '#4d6fb7'], 25)
+ */
+const buildScale = (stops: Array<string>, steps = 25): Array<string> => {
+  const rgb = stops.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+  return Array.from({ length: steps }, (_, step) => {
+    const position = (step / (steps - 1)) * (rgb.length - 1);
+    const index = Math.min(Math.floor(position), rgb.length - 2);
+    const ratio = position - index;
+    const channels = rgb[index].map((from, c) => Math.round(from + (rgb[index + 1][c] - from) * ratio));
+    return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+  });
+};
+
 class ColorScale {
   private scale: Array<string>;
   private min: number;
@@ -150,4 +164,4 @@ class ColorScale {
   }
 }
 
-export { tempScale, prcpScale, wspdScale, presScale, ColorScale };
+export { tempScale, prcpScale, wspdScale, presScale, buildScale, ColorScale };
