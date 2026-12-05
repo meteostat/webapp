@@ -20,6 +20,8 @@ https://data.meteostat.net/monthly.parquet
 
 Parquet files use a columnar storage format. The columns correspond to the parameter codes described [here](/parameters?g=monthly&d=1).
 
+Each file contains **one row group per year**, with rows sorted by station, then month. This lets Parquet readers fetch a single year across all weather stations without downloading the whole file. To access the data of individual weather stations, use the [time series](/data/timeseries) files instead.
+
 More information on the data formats and weather condition codes is available [here](/formats).
 
 :::tip[Geographical Coordinates]
