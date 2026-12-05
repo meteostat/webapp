@@ -20,6 +20,8 @@ Data is available in three different granularities:
 - [Daily data](/data/bulk/daily)
 - [Monthly data](/data/bulk/monthly)
 
+The latest [real-time observations](/data/bulk/observations) of all weather stations are available as a separate Parquet file.
+
 :::warning
 Years without data will return an HTTP `404` status code.
 :::
