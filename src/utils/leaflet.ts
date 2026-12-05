@@ -3,7 +3,7 @@ const useLeaflet = async () => {
 };
 
 const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors';
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
 
 /**
  * Base map tiles.
@@ -18,7 +18,7 @@ export const TILE_URL = import.meta.env.DEV
 
 export const TILE_ATTRIBUTION = import.meta.env.DEV
   ? OSM_ATTRIBUTION
-  : `${OSM_ATTRIBUTION}, <a href="https://carto.com/attribution" target="_blank">CARTO</a>`;
+  : `${OSM_ATTRIBUTION}, <a href="https://carto.com/attribution" target="_blank" rel="noopener noreferrer">CARTO</a>`;
 
 /** Highest zoom level both tile servers provide */
 export const TILE_MAX_ZOOM = 18;
