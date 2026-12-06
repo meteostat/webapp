@@ -13,18 +13,25 @@ import { buildObservations, transferables, type ObservationRow, type StationRow 
 const OBSERVATIONS_URL = 'https://data.meteostat.net/observations.parquet';
 const STATIONS_URL = 'https://data.meteostat.net/stations.parquet';
 
-async function download(url: string): Promise<ArrayBuffer> {
+/** Observations may be a little newer than the file's Last-Modified time (clock differences) */
+const FUTURE_TOLERANCE = 10 * 60 * 1000;
+
+async function download(url: string): Promise<{ buffer: ArrayBuffer; modified: number | null }> {
   const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return response.arrayBuffer();
+  const modified = Date.parse(response.headers.get('last-modified') ?? '');
+  return { buffer: await response.arrayBuffer(), modified: Number.isNaN(modified) ? null : modified };
 }
 
 async function load(locale: string) {
-  const [observationsFile, stationsFile] = await Promise.all([download(OBSERVATIONS_URL), download(STATIONS_URL)]);
+  const [observations, stationsFile] = await Promise.all([download(OBSERVATIONS_URL), download(STATIONS_URL)]);
+  // Observations can't be newer than the file: rows with a later time are errors in the source data.
+  // Last-Modified doesn't depend on the visitor's clock; Date.now() is the fallback.
+  const latest = (observations.modified ?? Date.now()) + FUTURE_TOLERANCE;
 
   let rows: ObservationRow[] = [];
   await parquetRead({
-    file: observationsFile,
+    file: observations.buffer,
     compressors,
     columns: ['station', 'time', 'source', ...OBSERVATION_COLUMNS],
     onComplete: (data) => {
@@ -33,12 +40,12 @@ async function load(locale: string) {
   });
 
   const stations = (await parquetReadObjects({
-    file: stationsFile,
+    file: stationsFile.buffer,
     compressors,
     columns: ['id', 'name', 'names', 'country', 'latitude', 'longitude', 'elevation']
   })) as StationRow[];
 
-  return buildObservations(rows, OBSERVATION_COLUMNS, stations, locale);
+  return buildObservations(rows, OBSERVATION_COLUMNS, stations, locale, latest);
 }
 
 self.onmessage = async (event: MessageEvent<{ locale: string }>) => {

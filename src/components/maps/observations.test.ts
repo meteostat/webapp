@@ -73,6 +73,19 @@ describe('buildObservations', () => {
     ]);
   });
 
+  it('ignores observations after `latest` (e.g. a wrong time in the source data)', () => {
+    const future: ObservationRow = ['10382', new Date('2026-12-05T23:00:00Z'), 'metar', 5, null];
+    const withFuture = buildObservations([...rows, future], columns, stations, 'en', t('2026-12-05T11:10:00Z'));
+    // "Now" stays at the newest valid observation
+    expect(withFuture.updated).toBe(t('2026-12-05T11:00:00Z'));
+    expect(valueAt(withFuture, withFuture.series.temp, 0, t('2026-12-05T11:00:00Z'))).toEqual([
+      3.5,
+      t('2026-12-05T10:50:00Z')
+    ]);
+    expect(valueAt(withFuture, withFuture.series.temp, 1, t('2026-12-05T23:00:00Z'))).toBeUndefined();
+    expect(timelineSteps(withFuture).at(-1)).toBe(t('2026-12-05T11:00:00Z'));
+  });
+
   it('handles an empty file', () => {
     const empty = buildObservations([], columns, stations);
     expect(empty).toMatchObject({ stations: [], oldest: null, updated: null });
