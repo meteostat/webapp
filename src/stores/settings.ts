@@ -16,6 +16,8 @@ export const useSettingsStore = defineStore('settings', {
     imperial: false,
     model: true,
     timezone: true,
+    /** Maps: station density, index into MAP_DENSITIES (src/components/maps/parameters.ts) */
+    mapDensity: 2,
     dismiss: {
       guide: {}
     },

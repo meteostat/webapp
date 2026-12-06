@@ -59,7 +59,8 @@ import {
   faTowerBroadcast,
   faClock,
   faCalendarDay,
-  faCloudBolt
+  faCloudBolt,
+  faSliders
 } from '@fortawesome/free-solid-svg-icons';
 import {
   faPatreon,
@@ -127,6 +128,7 @@ library.add(
   faClock,
   faCalendarDay,
   faCloudBolt,
+  faSliders,
   faPatreon,
   faPaypal,
   faGithub,

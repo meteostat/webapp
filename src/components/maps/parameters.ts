@@ -192,6 +192,18 @@ export const MAP_PARAMETERS: MapParameter[] = [
 
 export const DEFAULT_PARAMETER = 'temp';
 
+/**
+ * Station density levels, from fewer to more stations: the cluster radius in pixels.
+ * Small radii show more single stations (and more markers to draw when zoomed out).
+ */
+export const MAP_DENSITIES = [100, 80, 60, 40, 20];
+export const DEFAULT_DENSITY = 2;
+
+/** Cluster radius of a density level (invalid levels → default) */
+export const clusterRadius = (level: unknown): number =>
+  MAP_DENSITIES[typeof level === 'number' && Number.isInteger(level) ? level : DEFAULT_DENSITY] ??
+  MAP_DENSITIES[DEFAULT_DENSITY];
+
 export const parametersFor = (mode: MapMode): MapParameter[] => MAP_PARAMETERS.filter((p) => p.modes.includes(mode));
 
 export const findParameter = (id: unknown): MapParameter | undefined => MAP_PARAMETERS.find((p) => p.id === id);
