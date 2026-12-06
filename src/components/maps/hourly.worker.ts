@@ -71,14 +71,16 @@ async function openFile(year: number): Promise<HourlyFile> {
   const modified = Date.parse(probe.headers.get('last-modified') ?? '');
   const file = await asyncBufferFromUrl({ url, byteLength, fetch: rangeFetch });
   const metadata = await parquetMetadataAsync(file);
-  const time = metadata.schema.findIndex((element) => element.name === 'time') - 1;
-  const groups = metadata.row_groups.map((group) => {
-    const statistics = group.columns[time]?.meta_data?.statistics;
-    return {
-      rows: Number(group.num_rows),
-      min: toMs(statistics?.min_value),
-      max: toMs(statistics?.max_value)
-    };
+  // Time range per row group (one per day). Without it, every row group would have to be read
+  // (the whole year): fail instead.
+  const groups = metadata.row_groups.map((group, index) => {
+    const column = group.columns.find((chunk) => chunk.meta_data?.path_in_schema.join('.') === 'time');
+    const statistics = column?.meta_data?.statistics;
+    const min = toMs(statistics?.min_value);
+    const max = toMs(statistics?.max_value);
+    if (!column) throw new Error(`${url}: no time column`);
+    if (min === null || max === null) throw new Error(`${url}: no time range in row group ${index}`);
+    return { rows: Number(group.num_rows), min, max };
   });
   return {
     url,
