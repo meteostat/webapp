@@ -10,7 +10,7 @@ import '../../../node_modules/leaflet/dist/leaflet.css';
 import '~/style/weather-icons/css/weather-icons-meteostat.css';
 import type { MapPoint } from './observations';
 import { colorOf, formatValue, textColorOn, type MapParameter, type UnitSystem } from './parameters';
-import { MIN_ZOOM, MAX_ZOOM, DEFAULT_VIEW, sameView, wrapLon, type MapView } from './view';
+import { MIN_ZOOM, MAX_ZOOM, DEFAULT_VIEW, sameView, wrapLon, type MapMarker, type MapView } from './view';
 import { CONDITION_GROUPS, conditionGroup, conditionIcon } from '~/utils/conditions';
 import { flagUrl } from '~/utils/flags';
 
@@ -47,6 +47,8 @@ interface Handles {
   tooltip: import('leaflet').Tooltip | null;
   /** Marker the tooltip belongs to */
   hovered: import('leaflet').Marker | null;
+  /** Pin of the `marker` prop */
+  pin: import('leaflet').Marker | null;
 }
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -89,6 +91,11 @@ export default defineComponent({
       type: Object as PropType<MapView>,
       default: () => DEFAULT_VIEW
     },
+    /** Highlighted location (pin), e.g. of the station or place the map was opened from */
+    marker: {
+      type: Object as PropType<MapMarker | null>,
+      default: null
+    },
     /** Station ID that is highlighted */
     selected: {
       type: String as PropType<string | null>,
@@ -123,7 +130,8 @@ export default defineComponent({
       points: [],
       following: false,
       tooltip: null,
-      hovered: null
+      hovered: null,
+      pin: null
     };
     return { h };
   },
@@ -140,6 +148,9 @@ export default defineComponent({
     },
     selected() {
       this.render();
+    },
+    marker() {
+      this.drawPin();
     },
     view(view: MapView) {
       const current = this.currentView();
@@ -193,6 +204,7 @@ export default defineComponent({
     map.on('click', () => this.$emit('select', null));
 
     this.rebuild();
+    this.drawPin();
   },
 
   beforeUnmount() {
@@ -316,6 +328,30 @@ export default defineComponent({
           `<div class="map-cluster" style="--marker-bg:${color};--marker-fg:${textColorOn(color)};` +
           `--marker-size:${size}px"><span>${label}</span></div>`
       });
+    },
+
+    /** Pin at the `marker` location, above the stations; clicks go to the markers below */
+    drawPin() {
+      const { map, leaflet: L } = this.h;
+      if (!map || !L) return;
+      this.h.pin?.remove();
+      this.h.pin = null;
+      if (!this.marker) return;
+      this.h.pin = L.marker([this.marker.lat, this.marker.lon], {
+        icon: L.divIcon({
+          className: 'map-pin',
+          // Tip at the location
+          iconSize: [26, 34],
+          iconAnchor: [13, 34],
+          html:
+            '<svg viewBox="0 0 26 34" aria-hidden="true">' +
+            '<path d="M13 1C6.4 1 1 6.3 1 12.9 1 21.6 13 33 13 33s12-11.4 12-20.1C25 6.3 19.6 1 13 1Z"/>' +
+            '<circle cx="13" cy="13" r="4.5"/></svg>'
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 5000
+      }).addTo(map);
     },
 
     /** Diameter of a cluster marker: 34px for two stations, up to 50px for thousands */
@@ -528,6 +564,24 @@ export default defineComponent({
     width: 9px;
     height: 9px;
     flex-shrink: 0;
+  }
+}
+
+/* Highlighted location (marker prop) */
+.map-pin svg {
+  display: block;
+  width: 26px;
+  height: 34px;
+  filter: drop-shadow(0 2px 3px rgba(15, 27, 45, 0.35));
+
+  path {
+    fill: var(--ms-primary, #0678be);
+    stroke: #fff;
+    stroke-width: 1.5;
+  }
+
+  circle {
+    fill: #fff;
   }
 }
 

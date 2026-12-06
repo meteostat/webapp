@@ -10,7 +10,8 @@
     "inventory": "Data Availability",
     "hourly": "Hourly",
     "daily": "Daily",
-    "nearbyStations": "Nearby Stations"
+    "nearbyStations": "Nearby Stations",
+    "weatherMap": "Weather map"
   },
   "de": {
     "country": "Land",
@@ -23,7 +24,8 @@
     "inventory": "Datenverfügbarkeit",
     "hourly": "Stündlich",
     "daily": "Täglich",
-    "nearbyStations": "Wetterstationen in der Nähe"
+    "nearbyStations": "Wetterstationen in der Nähe",
+    "weatherMap": "Wetterkarte"
   },
   "it": {
     "country": "Paese",
@@ -36,7 +38,8 @@
     "inventory": "Disponibilità dei dati",
     "hourly": "Oraria",
     "daily": "Giornaliera",
-    "nearbyStations": "Stazioni vicine"
+    "nearbyStations": "Stazioni vicine",
+    "weatherMap": "Mappa meteo"
   },
   "es": {
     "country": "País",
@@ -49,7 +52,8 @@
     "inventory": "Disponibilidad de datos",
     "hourly": "Por hora",
     "daily": "Diaria",
-    "nearbyStations": "Estaciones cercanas"
+    "nearbyStations": "Estaciones cercanas",
+    "weatherMap": "Mapa del tiempo"
   },
   "nl": {
     "country": "Land",
@@ -62,7 +66,8 @@
     "inventory": "Beschikbaarheid",
     "hourly": "Per uur",
     "daily": "Per dag",
-    "nearbyStations": "Stations in de buurt"
+    "nearbyStations": "Stations in de buurt",
+    "weatherMap": "Weerkaart"
   },
   "fr": {
     "country": "Pays",
@@ -75,7 +80,8 @@
     "inventory": "Disponibilité des données",
     "hourly": "Horaire",
     "daily": "Quotidienne",
-    "nearbyStations": "Stations à proximité"
+    "nearbyStations": "Stations à proximité",
+    "weatherMap": "Carte météo"
   },
   "pt": {
     "country": "País",
@@ -88,7 +94,8 @@
     "inventory": "Disponibilidade de dados",
     "hourly": "Horária",
     "daily": "Diária",
-    "nearbyStations": "Estações próximas"
+    "nearbyStations": "Estações próximas",
+    "weatherMap": "Mapa do tempo"
   },
   "ru": {
     "country": "Страна",
@@ -101,6 +108,7 @@
     "inventory": "Доступность данных",
     "hourly": "Почасовые",
     "daily": "Суточные",
-    "nearbyStations": "Ближайшие станции"
+    "nearbyStations": "Ближайшие станции",
+    "weatherMap": "Карта погоды"
   }
 }

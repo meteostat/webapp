@@ -11,6 +11,7 @@
         :units="units"
         :locale="locale"
         :view="view"
+        :marker="marker"
         :cluster-radius="clusterRadius"
         :selected="selected?.id ?? null"
         :cluster-title="
@@ -176,7 +177,7 @@ import {
   type MapParameter,
   type UnitSystem
 } from '~/components/maps/parameters';
-import { parseView, sameView, viewQuery, type MapView } from '~/components/maps/view';
+import { parseMarker, parseView, sameView, viewQuery, type MapMarker, type MapView } from '~/components/maps/view';
 
 /** observations.parquet is regenerated every few minutes */
 const REFRESH_INTERVAL = 10 * 60 * 1000;
@@ -305,6 +306,11 @@ export default defineComponent({
     /** Map center and zoom (URL: ?lat=…&lon=…&zoom=…) */
     view(): MapView {
       return parseView(this.$route.query);
+    },
+
+    /** Highlighted location (URL: ?marker=lat,lon), e.g. from a station or place page */
+    marker(): MapMarker | null {
+      return parseMarker(this.$route.query);
     },
 
     /** Station density level (user setting) and its cluster radius */
