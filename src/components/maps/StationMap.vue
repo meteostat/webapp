@@ -32,8 +32,6 @@ export type ClusterAggregate = 'average' | 'mostCommon';
 
 /** Clusters are formed up to this zoom level; at the highest zoom level every station is shown */
 const CLUSTER_MAX_ZOOM = MAX_ZOOM - 1;
-/** Cluster radius in pixels: about the width of two markers, so labels never overlap */
-const CLUSTER_RADIUS = 60;
 
 interface Handles {
   leaflet: Leaflet | null;
@@ -70,6 +68,11 @@ export default defineComponent({
       type: String,
       default: 'en'
     },
+    /** Cluster radius in pixels (station density) */
+    clusterRadius: {
+      type: Number,
+      default: 60
+    },
     /** Center and zoom; the map follows changes (e.g. back/forward in the browser) */
     view: {
       type: Object as PropType<MapView>,
@@ -97,6 +100,9 @@ export default defineComponent({
 
   watch: {
     points() {
+      this.rebuild();
+    },
+    clusterRadius() {
       this.rebuild();
     },
     units() {
@@ -167,7 +173,7 @@ export default defineComponent({
       this.h.points = this.points;
       const categorical = !!this.parameter.categorical;
       const index = new Supercluster<PointProps, ClusterProps>({
-        radius: CLUSTER_RADIUS,
+        radius: this.clusterRadius,
         // Leaflet's tiles are 256px (supercluster assumes 512px): radius in screen pixels
         extent: 256,
         maxZoom: CLUSTER_MAX_ZOOM,

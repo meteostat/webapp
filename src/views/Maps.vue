@@ -11,6 +11,7 @@
         :units="units"
         :locale="locale"
         :view="view"
+        :cluster-radius="clusterRadius"
         :selected="selected?.id ?? null"
         :cluster-title="
           (count: number, aggregate: string) =>
@@ -18,6 +19,15 @@
         "
         @select="selected = $event"
         @move="setView"
+      />
+
+      <!-- Display options (station density), under the zoom control -->
+      <MapOptions
+        class="maps-options"
+        :density="density"
+        :levels="densityLevels"
+        :labels="optionLabels"
+        @update:density="settings.mapDensity = $event"
       />
 
       <!-- Selected station -->
@@ -114,6 +124,7 @@ import StationMap from '~/components/maps/StationMap.vue';
 import MapLegend from '~/components/maps/MapLegend.vue';
 import MapTimeline, { type TimelineLabels } from '~/components/maps/MapTimeline.vue';
 import MapPicker, { type MapPickerOption } from '~/components/maps/MapPicker.vue';
+import MapOptions, { type MapOptionsLabels } from '~/components/maps/MapOptions.vue';
 import {
   valueAt,
   timelineSteps,
@@ -124,6 +135,9 @@ import {
 import {
   MAP_MODES,
   DEFAULT_PARAMETER,
+  MAP_DENSITIES,
+  DEFAULT_DENSITY,
+  clusterRadius,
   parametersFor,
   findParameter,
   formatValue,
@@ -144,6 +158,7 @@ export default defineComponent({
     MapLegend,
     MapTimeline,
     MapPicker,
+    MapOptions,
     LoadError
   },
 
@@ -204,6 +219,29 @@ export default defineComponent({
     /** Map center and zoom (URL: ?lat=…&lon=…&zoom=…) */
     view(): MapView {
       return parseView(this.$route.query);
+    },
+
+    /** Station density level (user setting) and its cluster radius */
+    density(): number {
+      const level = this.settings.mapDensity;
+      return Number.isInteger(level) && level >= 0 && level < MAP_DENSITIES.length ? level : DEFAULT_DENSITY;
+    },
+
+    densityLevels(): number {
+      return MAP_DENSITIES.length;
+    },
+
+    clusterRadius(): number {
+      return clusterRadius(this.density);
+    },
+
+    optionLabels(): MapOptionsLabels {
+      return {
+        options: this.t('options.title'),
+        density: this.t('options.density'),
+        fewer: this.t('options.fewer'),
+        more: this.t('options.more')
+      };
     },
 
     units(): UnitSystem {
@@ -368,6 +406,19 @@ $navbar-height: 61px;
   z-index: 1001;
 }
 
+/* Under Leaflet's zoom control (top right); in its place on small screens */
+.maps-options {
+  position: absolute;
+  top: 88px;
+  right: 10px;
+  z-index: 1001;
+
+  @include media-breakpoint-down(md) {
+    top: 0.6rem;
+    right: 0.6rem;
+  }
+}
+
 /* Parameter picker (left) and timeline (centered), at the bottom */
 .maps-controls {
   right: 0.75rem;
@@ -439,7 +490,8 @@ $navbar-height: 61px;
   box-shadow: var(--ms-shadow);
 
   @include media-breakpoint-down(md) {
-    right: 0.6rem;
+    // Room for the options button on the right
+    right: calc(0.6rem + 42px);
     left: 0.6rem;
     top: 0.6rem;
     width: auto;
@@ -684,6 +736,12 @@ $navbar-height: 61px;
       "25": "Thunderstorm",
       "26": "Heavy Thunderstorm",
       "27": "Storm"
+    },
+    "options": {
+      "title": "Map options",
+      "density": "Station density",
+      "fewer": "Fewer",
+      "more": "More"
     }
   },
   "de": {
@@ -768,6 +826,12 @@ $navbar-height: 61px;
       "25": "Gewitter",
       "26": "Schweres Gewitter",
       "27": "Sturm"
+    },
+    "options": {
+      "title": "Kartenoptionen",
+      "density": "Stationsdichte",
+      "fewer": "Weniger",
+      "more": "Mehr"
     }
   },
   "it": {
@@ -852,6 +916,12 @@ $navbar-height: 61px;
       "25": "Temporale",
       "26": "Forte temporale",
       "27": "Tempesta"
+    },
+    "options": {
+      "title": "Opzioni mappa",
+      "density": "Densità delle stazioni",
+      "fewer": "Meno",
+      "more": "Più"
     }
   },
   "es": {
@@ -936,6 +1006,12 @@ $navbar-height: 61px;
       "25": "Tormenta",
       "26": "Tormenta fuerte",
       "27": "Temporal"
+    },
+    "options": {
+      "title": "Opciones del mapa",
+      "density": "Densidad de estaciones",
+      "fewer": "Menos",
+      "more": "Más"
     }
   },
   "nl": {
@@ -1020,6 +1096,12 @@ $navbar-height: 61px;
       "25": "Onweer",
       "26": "Zwaar onweer",
       "27": "Storm"
+    },
+    "options": {
+      "title": "Kaartopties",
+      "density": "Stationsdichtheid",
+      "fewer": "Minder",
+      "more": "Meer"
     }
   },
   "fr": {
@@ -1104,6 +1186,12 @@ $navbar-height: 61px;
       "25": "Orage",
       "26": "Orage violent",
       "27": "Tempête"
+    },
+    "options": {
+      "title": "Options de la carte",
+      "density": "Densité des stations",
+      "fewer": "Moins",
+      "more": "Plus"
     }
   },
   "pt": {
@@ -1188,6 +1276,12 @@ $navbar-height: 61px;
       "25": "Trovoada",
       "26": "Trovoada forte",
       "27": "Tempestade"
+    },
+    "options": {
+      "title": "Opções do mapa",
+      "density": "Densidade de estações",
+      "fewer": "Menos",
+      "more": "Mais"
     }
   },
   "ru": {
@@ -1272,6 +1366,12 @@ $navbar-height: 61px;
       "25": "Гроза",
       "26": "Сильная гроза",
       "27": "Шторм"
+    },
+    "options": {
+      "title": "Настройки карты",
+      "density": "Плотность станций",
+      "fewer": "Меньше",
+      "more": "Больше"
     }
   }
 }
