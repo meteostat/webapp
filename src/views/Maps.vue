@@ -11,12 +11,15 @@
         :units="units"
         :locale="locale"
         :view="view"
+        :marker="marker"
         :cluster-radius="clusterRadius"
         :selected="selected?.id ?? null"
         :cluster-title="
           (count: number, aggregate: string) =>
             t(aggregate === 'mostCommon' ? 'clusterTitleCommon' : 'clusterTitle', { count }, count)
         "
+        :condition-name="(code: number) => t(`conditions.${code}`)"
+        :group-name="(id: string) => t(`conditionGroups.${id}`)"
         @select="selected = $event"
         @move="setView"
       />
@@ -44,22 +47,30 @@
           <button type="button" class="btn-close" :aria-label="t('close')" @click="selected = null" />
         </header>
         <dl v-if="stationValues.length" class="maps-station-values">
-          <template v-for="item in stationValues" :key="item.id">
+          <div
+            v-for="item in stationValues"
+            :key="item.id"
+            class="maps-station-value"
+            :class="{ active: item.id === parameter.id }"
+            :title="t(`params.${item.id}`)"
+          >
             <dt :class="{ active: item.id === parameter.id }">
               <icon :icon="['fas', item.icon]" class="maps-station-icon" />
-              {{ t(`params.${item.id}`) }}
+              <span class="maps-station-label">{{ t(`params.${item.id}`) }}</span>
             </dt>
             <dd :class="{ active: item.id === parameter.id }">
               {{ item.value }}
               <small>{{ item.unit }}</small>
             </dd>
-          </template>
+          </div>
         </dl>
         <p v-else class="maps-station-empty">
           {{ t('noData') }}
         </p>
         <footer class="maps-station-foot">
-          <span v-if="selectedTime">{{ t('observed', { time: formatTime(selectedTime) }) }}</span>
+          <span v-if="selectedTime && loaded?.mode === 'observations'">
+            {{ t('observed', { time: formatTime(selectedTime) }) }}
+          </span>
           <router-link :to="$lp(`/station/${selected.id}`)" class="maps-station-link">
             {{ t('viewStation') }}
             <icon :icon="['fas', 'arrow-right']" />
@@ -70,12 +81,28 @@
       <!-- Parameter, timeline and legend -->
       <div class="maps-controls">
         <div class="maps-controls-pickers">
-          <MapPicker :model-value="mode" :options="modeOptions" :label="t('dataset')" @update:model-value="setMode" />
+          <MapPicker
+            :model-value="mode"
+            :options="modeOptions"
+            :label="t('dataset')"
+            icon-only
+            @update:model-value="setMode"
+          />
           <MapPicker
             :model-value="parameter.id"
             :options="parameterOptions"
             :label="t('parameter')"
+            icon-only
             @update:model-value="setParameter"
+          />
+          <MapDate
+            v-if="mode === 'hourly'"
+            :model-value="date"
+            :min="minDate"
+            :max="maxDate"
+            :locale="locale"
+            :labels="dateLabels"
+            @update:model-value="setDate"
           />
         </div>
         <MapTimeline
@@ -83,6 +110,7 @@
           v-model="step"
           class="maps-controls-timeline"
           :steps="steps"
+          :live="loaded?.mode === 'observations'"
           :locale="locale"
           :labels="timelineLabels"
           :info="t('stationCount', { count: points.length.toLocaleString(locale) }, points.length)"
@@ -98,15 +126,15 @@
       </div>
 
       <!-- Loading / error / empty -->
-      <div v-if="!data && !error" class="maps-overlay" role="status">
+      <div v-if="loading || (!data && !error)" class="maps-overlay" role="status">
         <span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true" />
-        {{ t('loadingData') }}
+        {{ t(mode === 'hourly' ? 'loadingHourly' : 'loadingData') }}
       </div>
       <div v-else-if="error && !data" class="maps-overlay maps-overlay-error">
         <LoadError @retry="load()" />
       </div>
       <div v-else-if="data && points.length === 0" class="maps-overlay">
-        {{ t('noData') }}
+        {{ t(loaded?.mode === 'hourly' ? 'noHourlyData' : 'noData') }}
       </div>
     </div>
   </div>
@@ -125,8 +153,12 @@ import MapLegend from '~/components/maps/MapLegend.vue';
 import MapTimeline, { type TimelineLabels } from '~/components/maps/MapTimeline.vue';
 import MapPicker, { type MapPickerOption } from '~/components/maps/MapPicker.vue';
 import MapOptions, { type MapOptionsLabels } from '~/components/maps/MapOptions.vue';
+import MapDate, { type MapDateLabels } from '~/components/maps/MapDate.vue';
+import type { HourlyLoader } from '~/components/maps/loadHourly';
+import { dayRange, firstDate, formatHour, hourlySelection, hourlySteps, lastDate } from '~/components/maps/hourly';
 import {
   valueAt,
+  MAX_AGE,
   timelineSteps,
   type MapPoint,
   type MapStation,
@@ -145,10 +177,16 @@ import {
   type MapParameter,
   type UnitSystem
 } from '~/components/maps/parameters';
-import { parseView, sameView, viewQuery, type MapView } from '~/components/maps/view';
+import { parseMarker, parseView, sameView, viewQuery, type MapMarker, type MapView } from '~/components/maps/view';
 
 /** observations.parquet is regenerated every few minutes */
 const REFRESH_INTERVAL = 10 * 60 * 1000;
+
+/**
+ * The selected hour goes to the URL after this time without changes: follows playback (a step
+ * every 700 ms), but not every position while dragging the slider
+ */
+const TIME_DELAY = 250;
 
 export default defineComponent({
   name: 'WeatherMaps',
@@ -159,6 +197,7 @@ export default defineComponent({
     MapTimeline,
     MapPicker,
     MapOptions,
+    MapDate,
     LoadError
   },
 
@@ -178,11 +217,20 @@ export default defineComponent({
   data() {
     return {
       data: null as ObservationData | null,
+      /** What `data` contains: the mode and, for hourly data, the day [from, to) */
+      loaded: null as { mode: MapMode; from: number; to: number } | null,
+      /** A (non-background) load is in progress */
+      loading: false,
+      /** Number of the latest load: older ones that finish later are ignored */
+      request: 0,
+      hourlyLoader: null as HourlyLoader | null,
       error: false,
       selected: null as MapStation | null,
       /** Index of the selected timeline step (the last one: latest observations) */
       step: 0,
-      refreshTimer: undefined as ReturnType<typeof setInterval> | undefined
+      refreshTimer: undefined as ReturnType<typeof setInterval> | undefined,
+      /** Writes the selected hour to the URL once the timeline rests for a moment */
+      timeTimer: undefined as ReturnType<typeof setTimeout> | undefined
     };
   },
 
@@ -202,8 +250,8 @@ export default defineComponent({
         icon: item.icon,
         label: this.t(`modes.${item.id}`),
         disabled: !item.available,
-        badge: item.available ? undefined : this.t('soon'),
-        title: item.available ? undefined : this.t('comingSoon')
+        badge: !item.available ? this.t('soon') : item.beta ? this.t('beta') : undefined,
+        title: !item.available ? this.t('comingSoon') : item.beta ? this.t(`betaNotes.${item.id}`) : undefined
       }));
     },
 
@@ -216,9 +264,53 @@ export default defineComponent({
       return parameter && parameter.modes.includes(this.mode) ? parameter : findParameter(DEFAULT_PARAMETER)!;
     },
 
+    /**
+     * Day and hour of the hourly data. URL: ?time=YYYY-MM-DDTHHZ (UTC: the same moment in every
+     * time zone; the day is its local day), else ?date=YYYY-MM-DD, else yesterday
+     */
+    hourly(): { date: string; time: number | null } {
+      return hourlySelection(this.$route.query);
+    },
+
+    date(): string {
+      return this.hourly.date;
+    },
+
+    /** Hour from the URL (hourly data only) */
+    urlTime(): number | null {
+      return this.mode === 'hourly' ? this.hourly.time : null;
+    },
+
+    minDate(): string {
+      return firstDate();
+    },
+
+    maxDate(): string {
+      return lastDate();
+    },
+
+    /** What to load: changes reload the data */
+    source(): string {
+      return this.mode === 'hourly' ? `hourly:${this.date}` : this.mode;
+    },
+
+    dateLabels(): MapDateLabels {
+      return { date: this.t('date'), previous: this.t('previousDay'), next: this.t('nextDay') };
+    },
+
+    /** Observations are shown for a while; hourly data only at its hour */
+    maxAge(): number {
+      return this.loaded?.mode === 'hourly' ? 0 : MAX_AGE;
+    },
+
     /** Map center and zoom (URL: ?lat=…&lon=…&zoom=…) */
     view(): MapView {
       return parseView(this.$route.query);
+    },
+
+    /** Highlighted location (URL: ?marker=lat,lon), e.g. from a station or place page */
+    marker(): MapMarker | null {
+      return parseMarker(this.$route.query);
     },
 
     /** Station density level (user setting) and its cluster radius */
@@ -249,7 +341,9 @@ export default defineComponent({
     },
 
     steps(): number[] {
-      return this.data ? timelineSteps(this.data) : [];
+      const { data, loaded } = this;
+      if (!data || !loaded) return [];
+      return loaded.mode === 'hourly' ? hourlySteps(loaded.from, loaded.to, data.updated) : timelineSteps(data);
     },
 
     /** Selected time (ms since epoch) */
@@ -264,13 +358,13 @@ export default defineComponent({
       const series = data.series[parameter.id];
       const points: MapPoint[] = [];
       for (const station of data.stations) {
-        const observed = valueAt(data, series, station.index, time);
+        const observed = valueAt(data, series, station.index, time, this.maxAge);
         if (!observed) continue;
         points.push({
           station,
           value: observed[0],
           time: observed[1],
-          wdir: parameter.direction ? valueAt(data, data.series.wdir, station.index, time)?.[0] : undefined
+          wdir: parameter.direction ? valueAt(data, data.series.wdir, station.index, time, this.maxAge)?.[0] : undefined
         });
       }
       // Thousands of objects: don't make them reactive
@@ -284,7 +378,7 @@ export default defineComponent({
       return [...this.parameters]
         .sort((a, b) => Number(b.id === this.parameter.id) - Number(a.id === this.parameter.id))
         .flatMap((item) => {
-          const observed = valueAt(data, data.series[item.id], selected.index, time);
+          const observed = valueAt(data, data.series[item.id], selected.index, time, this.maxAge);
           return observed
             ? [
                 {
@@ -304,7 +398,7 @@ export default defineComponent({
     selectedTime(): number | null {
       const { data, time, selected } = this;
       if (!data || time === null || !selected) return null;
-      return valueAt(data, data.series[this.parameter.id], selected.index, time)?.[1] ?? null;
+      return valueAt(data, data.series[this.parameter.id], selected.index, time, this.maxAge)?.[1] ?? null;
     },
 
     timelineLabels(): TimelineLabels {
@@ -313,15 +407,37 @@ export default defineComponent({
     }
   },
 
+  watch: {
+    source() {
+      this.load();
+    },
+
+    step() {
+      if (this.loaded?.mode !== 'hourly') return;
+      clearTimeout(this.timeTimer);
+      this.timeTimer = setTimeout(() => this.writeTime(), TIME_DELAY);
+    },
+
+    /** Other hour of the same day in the URL (e.g. back/forward in the browser) */
+    urlTime(time: number | null) {
+      if (time === null || this.loaded?.mode !== 'hourly') return;
+      const index = this.steps.indexOf(time);
+      if (index >= 0) this.step = index;
+    }
+  },
+
   mounted() {
     this.load();
     this.refreshTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') this.load(true);
+      // Only the observations change every few minutes
+      if (document.visibilityState === 'visible' && this.mode === 'observations') this.load(true);
     }, REFRESH_INTERVAL);
   },
 
   beforeUnmount() {
     clearInterval(this.refreshTimer);
+    clearTimeout(this.timeTimer);
+    this.hourlyLoader?.dispose();
   },
 
   methods: {
@@ -330,33 +446,104 @@ export default defineComponent({
      * @param background Keep showing the current data while refreshing, ignore failures
      */
     async load(background = false) {
+      const request = ++this.request;
+      const mode = this.mode;
+      clearTimeout(this.timeTimer);
       this.error = false;
-      if (!background) this.$loading('maps');
+      if (!background) {
+        this.loading = true;
+        this.$loading('maps');
+      }
       try {
-        const { loadObservations } = await import('~/components/maps/loadObservations');
-        const data = await loadObservations(this.locale);
-        // Keep the selected time, unless the latest observations were selected
+        let data: ObservationData;
+        let range: [number, number] = [0, 0];
+        if (mode === 'hourly') {
+          range = dayRange(this.date);
+          if (!this.hourlyLoader) {
+            const { createHourlyLoader } = await import('~/components/maps/loadHourly');
+            this.hourlyLoader ??= markRaw(createHourlyLoader());
+          }
+          data = await this.hourlyLoader.load(range[0], range[1], this.locale);
+        } else {
+          const { loadObservations } = await import('~/components/maps/loadObservations');
+          data = await loadObservations(this.locale);
+        }
+        // A newer load (other mode or day) was started meanwhile
+        if (request !== this.request) return;
+        const previous = this.loaded?.mode;
         const latest = this.step >= this.steps.length - 1;
         const time = this.time;
         this.data = markRaw(data);
-        const steps = this.steps;
-        this.step = latest || time === null ? steps.length - 1 : Math.max(0, steps.indexOf(time));
+        this.loaded = { mode, from: range[0], to: range[1] };
+        this.step = this.initialStep(previous, latest, time);
+        // After `loading` is reset (finally)
+        if (mode === 'hourly') this.$nextTick(() => this.writeTime());
         // Point the selection to the refreshed station
         if (this.selected) {
           this.selected = data.stations.find((station) => station.id === this.selected!.id) ?? null;
         }
       } catch (error) {
         console.error(error);
-        if (!background) this.error = true;
+        if (!background && request === this.request) this.error = true;
       } finally {
-        if (!background) this.$loaded('maps');
+        if (!background && request === this.request) {
+          this.loading = false;
+          this.$loaded('maps');
+        }
       }
+    },
+
+    /**
+     * Timeline step after loading new data
+     * @param previous Mode of the data before
+     * @param latest   Whether the last step was selected
+     * @param time     Time selected before
+     */
+    initialStep(previous: MapMode | undefined, latest: boolean, time: number | null): number {
+      const steps = this.steps;
+      const last = steps.length - 1;
+      // Hour from the URL (e.g. a shared link)
+      if (this.loaded?.mode === 'hourly' && this.urlTime !== null && steps.includes(this.urlTime)) {
+        return steps.indexOf(this.urlTime);
+      }
+      if (time === null) return Math.max(0, last);
+      if (this.loaded?.mode === 'observations') {
+        // Refreshed observations: the same time, unless the latest observations were selected
+        return previous === 'observations' && !latest ? Math.max(0, steps.indexOf(time)) : Math.max(0, last);
+      }
+      // Hourly data of another day: the same hour of the day, to compare days
+      const hour = new Date(time).getHours();
+      const index = steps.findIndex((step) => new Date(step).getHours() === hour);
+      return index >= 0 ? index : Math.max(0, last);
     },
 
     setMode(mode: string) {
       if (mode === this.mode || !MAP_MODES.find((item) => item.id === mode)?.available) return;
-      const query = { ...this.$route.query, mode: mode === 'observations' ? undefined : mode };
+      const query = {
+        ...this.$route.query,
+        mode: mode === 'observations' ? undefined : mode,
+        // Day and hour only apply to the hourly data
+        date: mode === 'hourly' ? this.$route.query.date : undefined,
+        time: mode === 'hourly' ? this.$route.query.time : undefined
+      };
       this.$router.replace({ query });
+    },
+
+    /** Other day: the hour is set once its data is loaded (the same hour of the day, if available) */
+    setDate(date: string) {
+      clearTimeout(this.timeTimer);
+      this.$router.replace({ query: { ...this.$route.query, date, time: undefined } });
+    },
+
+    /** Selected hour of the hourly data → URL (replaces ?date, which it implies) */
+    writeTime() {
+      const { loaded, time } = this;
+      // Only for the loaded day: not while another day is loading
+      if (this.mode !== 'hourly' || loaded?.mode !== 'hourly' || time === null || this.loading) return;
+      if (loaded.from !== dayRange(this.date)[0]) return;
+      const value = formatHour(time);
+      if (this.$route.query.time === value && this.$route.query.date === undefined) return;
+      this.$router.replace({ query: { ...this.$route.query, time: value, date: undefined } });
     },
 
     /** Keep the URL in sync with the map, so it can be shared (replace: no history entry per move) */
@@ -442,6 +629,31 @@ $navbar-height: 61px;
     left: 0.6rem;
     gap: 3.25rem;
   }
+
+  // Phones: the pickers and the play button in a row, the legend below
+  @include media-breakpoint-down(md) {
+    bottom: 1.4rem;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'pickers play'
+      'legend legend';
+    gap: 0.5rem 0.4rem;
+
+    .maps-controls-pickers {
+      grid-area: pickers;
+    }
+
+    // Parts of the timeline (its own box is dissolved on phones)
+    :deep(.map-timeline-bar) {
+      grid-area: play;
+      pointer-events: auto;
+    }
+
+    :deep(.map-legend) {
+      grid-area: legend;
+      pointer-events: auto;
+    }
+  }
 }
 
 .maps-controls-pickers {
@@ -460,11 +672,24 @@ $navbar-height: 61px;
 
   @include media-breakpoint-down(lg) {
     flex-direction: row;
+    // Date (hourly data) wraps to a second row on narrow screens
+    flex-wrap: wrap;
     align-items: flex-end;
     max-width: 100%;
 
     :deep(.map-picker-button) {
       width: auto;
+    }
+  }
+
+  // Phones: one row of compact buttons
+  @include media-breakpoint-down(md) {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.4rem;
+
+    > :deep(*) {
+      min-width: 0;
     }
   }
 }
@@ -495,6 +720,7 @@ $navbar-height: 61px;
     left: 0.6rem;
     top: 0.6rem;
     width: auto;
+    padding: 0.6rem 0.75rem;
   }
 }
 
@@ -582,6 +808,62 @@ $navbar-height: 61px;
   dd.active {
     font-size: 1.15rem;
   }
+
+  // Desktop: the pairs are rows of the grid
+  .maps-station-value {
+    display: contents;
+  }
+
+  // Phones: the current parameter as a row, the others as a compact grid (icon and value)
+  @include media-breakpoint-down(md) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem 0.5rem;
+    margin: 0.5rem 0;
+
+    .maps-station-value {
+      display: flex;
+      align-items: baseline;
+      min-width: 0;
+      white-space: nowrap;
+
+      &.active {
+        grid-column: 1 / -1;
+        justify-content: space-between;
+        padding-bottom: 0.3rem;
+        margin-bottom: 0.1rem;
+        border-bottom: 1px solid var(--ms-border);
+      }
+
+      &:not(.active) {
+        font-size: 0.8rem;
+
+        // The tooltip and screen readers still name the parameter
+        .maps-station-label {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+          white-space: nowrap;
+        }
+
+        dd {
+          overflow: hidden;
+          padding-left: 0;
+          text-overflow: ellipsis;
+          text-align: left;
+        }
+      }
+    }
+
+    // The row carries the line
+    dt.active,
+    dd.active {
+      padding-bottom: 0;
+      margin-bottom: 0;
+      border-bottom: 0;
+    }
+  }
 }
 
 .maps-station-icon {
@@ -632,7 +914,8 @@ $navbar-height: 61px;
 }
 
 .maps-overlay-error {
-  max-width: min(420px, calc(100% - 2rem));
+  // Centered with left: 50%, so it would only use half of the width
+  width: min(420px, calc(100% - 2rem));
 }
 
 /* Pinch to zoom on touch screens */
@@ -663,6 +946,16 @@ $navbar-height: 61px;
       "monthly": "Monthly"
     },
     "soon": "Soon",
+    "beta": "Beta",
+    "betaNotes": {
+      "observations": "Beta: still in development",
+      "hourly": "Beta: from 2026 on"
+    },
+    "date": "Date",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "loadingHourly": "Loading hourly data…",
+    "noHourlyData": "No hourly data for this parameter",
     "comingSoon": "Coming soon",
     "parameter": "Parameter",
     "params": {
@@ -753,6 +1046,16 @@ $navbar-height: 61px;
       "monthly": "Monatlich"
     },
     "soon": "Bald",
+    "beta": "Beta",
+    "betaNotes": {
+      "observations": "Beta: noch in Entwicklung",
+      "hourly": "Beta: ab 2026"
+    },
+    "date": "Datum",
+    "previousDay": "Vorheriger Tag",
+    "nextDay": "Nächster Tag",
+    "loadingHourly": "Stündliche Daten werden geladen…",
+    "noHourlyData": "Keine stündlichen Daten für diesen Parameter",
     "comingSoon": "Demnächst verfügbar",
     "parameter": "Parameter",
     "params": {
@@ -843,6 +1146,16 @@ $navbar-height: 61px;
       "monthly": "Mensile"
     },
     "soon": "Presto",
+    "beta": "Beta",
+    "betaNotes": {
+      "observations": "Beta: ancora in fase di sviluppo",
+      "hourly": "Beta: dal 2026"
+    },
+    "date": "Data",
+    "previousDay": "Giorno precedente",
+    "nextDay": "Giorno successivo",
+    "loadingHourly": "Caricamento dei dati orari…",
+    "noHourlyData": "Nessun dato orario per questo parametro",
     "comingSoon": "Prossimamente",
     "parameter": "Parametro",
     "params": {
@@ -933,6 +1246,16 @@ $navbar-height: 61px;
       "monthly": "Mensual"
     },
     "soon": "Pronto",
+    "beta": "Beta",
+    "betaNotes": {
+      "observations": "Beta: todavía en desarrollo",
+      "hourly": "Beta: desde 2026"
+    },
+    "date": "Fecha",
+    "previousDay": "Día anterior",
+    "nextDay": "Día siguiente",
+    "loadingHourly": "Cargando datos por hora…",
+    "noHourlyData": "No hay datos por hora para este parámetro",
     "comingSoon": "Próximamente",
     "parameter": "Parámetro",
     "params": {
@@ -1023,6 +1346,16 @@ $navbar-height: 61px;
       "monthly": "Maandelijks"
     },
     "soon": "Binnenkort",
+    "beta": "Bèta",
+    "betaNotes": {
+      "observations": "Bèta: nog in ontwikkeling",
+      "hourly": "Bèta: vanaf 2026"
+    },
+    "date": "Datum",
+    "previousDay": "Vorige dag",
+    "nextDay": "Volgende dag",
+    "loadingHourly": "Uurgegevens laden…",
+    "noHourlyData": "Geen uurgegevens voor deze parameter",
     "comingSoon": "Binnenkort beschikbaar",
     "parameter": "Parameter",
     "params": {
@@ -1113,6 +1446,16 @@ $navbar-height: 61px;
       "monthly": "Mensuel"
     },
     "soon": "Bientôt",
+    "beta": "Bêta",
+    "betaNotes": {
+      "observations": "Bêta : encore en développement",
+      "hourly": "Bêta : à partir de 2026"
+    },
+    "date": "Date",
+    "previousDay": "Jour précédent",
+    "nextDay": "Jour suivant",
+    "loadingHourly": "Chargement des données horaires…",
+    "noHourlyData": "Aucune donnée horaire pour ce paramètre",
     "comingSoon": "Bientôt disponible",
     "parameter": "Paramètre",
     "params": {
@@ -1203,6 +1546,16 @@ $navbar-height: 61px;
       "monthly": "Mensal"
     },
     "soon": "Em breve",
+    "beta": "Beta",
+    "betaNotes": {
+      "observations": "Beta: ainda em desenvolvimento",
+      "hourly": "Beta: a partir de 2026"
+    },
+    "date": "Data",
+    "previousDay": "Dia anterior",
+    "nextDay": "Dia seguinte",
+    "loadingHourly": "A carregar dados horários…",
+    "noHourlyData": "Sem dados horários para este parâmetro",
     "comingSoon": "Em breve",
     "parameter": "Parâmetro",
     "params": {
@@ -1293,6 +1646,16 @@ $navbar-height: 61px;
       "monthly": "По месяцам"
     },
     "soon": "Скоро",
+    "beta": "Бета",
+    "betaNotes": {
+      "observations": "Бета: ещё в разработке",
+      "hourly": "Бета: с 2026 года"
+    },
+    "date": "Дата",
+    "previousDay": "Предыдущий день",
+    "nextDay": "Следующий день",
+    "loadingHourly": "Загрузка почасовых данных…",
+    "noHourlyData": "Нет почасовых данных для этого параметра",
     "comingSoon": "Скоро появится",
     "parameter": "Параметр",
     "params": {

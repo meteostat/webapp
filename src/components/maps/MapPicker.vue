@@ -38,7 +38,8 @@
     <button
       type="button"
       class="map-picker-button"
-      :class="{ open }"
+      :class="{ open, 'icon-only': iconOnly }"
+      :aria-label="`${label}: ${current.label}`"
       aria-haspopup="listbox"
       :aria-expanded="open"
       :aria-controls="open ? listId : undefined"
@@ -90,6 +91,11 @@ export default defineComponent({
     label: {
       type: String,
       required: true
+    },
+    /** Small screens: only the icon of the selected option (the list shows the names) */
+    iconOnly: {
+      type: Boolean,
+      default: false
     }
   },
 
@@ -327,5 +333,45 @@ export default defineComponent({
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+/* Small screens: compact button without the caption and chevron */
+@media (max-width: 767.98px) {
+  .map-picker-button {
+    gap: 0.45rem;
+    height: 40px;
+    padding: 0 0.75rem 0 0.25rem;
+
+    .map-picker-icon {
+      width: 30px;
+      height: 30px;
+      font-size: 0.8rem;
+    }
+
+    &.icon-only {
+      // A circle: min/max win over a width set by the page layout
+      flex: none;
+      min-width: 40px;
+      max-width: 40px;
+      padding: 0;
+      justify-content: center;
+
+      .map-picker-text {
+        display: none;
+      }
+    }
+  }
+
+  .map-picker-text {
+    font-size: 0.85rem;
+
+    small {
+      display: none;
+    }
+  }
+
+  .map-picker-chevron {
+    display: none;
+  }
 }
 </style>

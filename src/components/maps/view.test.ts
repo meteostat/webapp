@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseView, viewQuery, sameView, DEFAULT_VIEW, MAX_ZOOM, MIN_ZOOM } from './view';
+import { parseView, viewQuery, sameView, parseMarker, locationQuery, DEFAULT_VIEW, MAX_ZOOM, MIN_ZOOM } from './view';
 
 describe('parseView', () => {
   it('reads center and zoom', () => {
@@ -43,5 +43,27 @@ describe('viewQuery', () => {
     expect(parseView(viewQuery(view))).toEqual(view);
     expect(sameView(view, { ...view, lat: 45.39661 })).toBe(true);
     expect(sameView(view, { ...view, zoom: 9 })).toBe(false);
+  });
+});
+
+describe('marker', () => {
+  it('reads a location', () => {
+    expect(parseMarker({ marker: '50.11,8.68' })).toEqual({ lat: 50.11, lon: 8.68 });
+    expect(parseMarker({ marker: '-33.9,-151.2' })).toEqual({ lat: -33.9, lon: -151.2 });
+  });
+
+  it('ignores missing or invalid markers', () => {
+    expect(parseMarker({})).toBeNull();
+    expect(parseMarker({ marker: '50.11' })).toBeNull();
+    expect(parseMarker({ marker: '50.11,abc' })).toBeNull();
+    expect(parseMarker({ marker: '91,8' })).toBeNull();
+    expect(parseMarker({ marker: '50,8,1' })).toBeNull();
+  });
+
+  it('links to a location', () => {
+    const query = locationQuery(50.1109, 8.6821);
+    expect(query).toEqual({ lat: '50.111', lon: '8.682', zoom: '8', marker: '50.1109,8.6821' });
+    expect(parseMarker(query)).toEqual({ lat: 50.1109, lon: 8.6821 });
+    expect(parseView(query)).toEqual({ lat: 50.111, lon: 8.682, zoom: 8 });
   });
 });

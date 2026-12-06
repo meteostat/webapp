@@ -65,3 +65,25 @@ export function sameView(a: MapView, b: MapView): boolean {
   const qb = viewQuery(b);
   return qa.lat === qb.lat && qa.lon === qb.lon && qa.zoom === qb.zoom;
 }
+
+/** A highlighted location (pin), e.g. of a weather station or place: ?marker=50.11,8.68 */
+export interface MapMarker {
+  lat: number;
+  lon: number;
+}
+
+/** Marker from the URL query; null if missing or invalid */
+export function parseMarker(query: Query): MapMarker | null {
+  const raw = Array.isArray(query.marker) ? query.marker[0] : query.marker;
+  if (typeof raw !== 'string') return null;
+  const parts = raw.split(',');
+  if (parts.length !== 2) return null;
+  const [lat, lon] = parts.map((part) => number(part));
+  if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat, lon };
+}
+
+/** Weather map query for a location: centered on it, with a marker (zoom: regional view) */
+export function locationQuery(lat: number, lon: number, zoom = 8): Record<string, string> {
+  return { ...viewQuery({ lat, lon, zoom }), marker: `${round(lat, 5)},${round(wrapLon(lon), 5)}` };
+}

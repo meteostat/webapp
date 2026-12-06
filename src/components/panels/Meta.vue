@@ -1,8 +1,13 @@
 <template>
   <div class="card meta-card">
     <ul class="list-group list-group-flush">
-      <li class="list-group-item p-0">
+      <li class="list-group-item p-0 meta-map">
         <Map :lat="data.location.latitude" :lon="data.location.longitude" />
+        <!-- The location on the weather map -->
+        <router-link :to="{ path: $lp('/maps'), query: weatherMapQuery }" class="meta-map-link">
+          <icon :icon="['fas', 'map-marker-alt']" />
+          {{ t('weatherMap') }}
+        </router-link>
       </li>
       <li v-if="data.country" class="list-group-item d-flex">
         {{ t('country') }}:
@@ -41,21 +46,15 @@
       </li>
       <li v-if="data.identifier" class="list-group-item d-flex">
         {{ t('national') }}:
-        <code class="meta-id ms-auto">{{
-          data.identifier.national || '/'
-        }}</code>
+        <code class="meta-id ms-auto">{{ data.identifier.national || '/' }}</code>
       </li>
       <li v-if="data.identifier" class="list-group-item d-flex">
         WMO:
-        <code class="meta-id ms-auto">{{
-          data.identifier.wmo || '/'
-        }}</code>
+        <code class="meta-id ms-auto">{{ data.identifier.wmo || '/' }}</code>
       </li>
       <li v-if="data.identifier" class="list-group-item d-flex">
         ICAO:
-        <code class="meta-id ms-auto">{{
-          data.identifier.icao || '/'
-        }}</code>
+        <code class="meta-id ms-auto">{{ data.identifier.icao || '/' }}</code>
       </li>
       <li v-if="data.inventory" class="list-group-item meta-heading">
         <small>{{ t('inventory') }}</small>
@@ -121,6 +120,7 @@ import { useI18n } from 'vue-i18n';
 import { format, parseISO } from 'date-fns';
 import Map from './Map.vue';
 import { fetchJson } from '~/utils/api';
+import { locationQuery } from '~/components/maps/view';
 
 export default {
   name: 'Meta',
@@ -149,6 +149,13 @@ export default {
       stations: [],
       stationsError: false
     };
+  },
+
+  computed: {
+    /** Weather map centered on the location, with a marker (zoom 8: regional view) */
+    weatherMapQuery(): Record<string, string> {
+      return locationQuery(this.data.location.latitude, this.data.location.longitude, 8);
+    }
   },
 
   mounted() {
@@ -181,6 +188,45 @@ export default {
 @import 'bootstrap/scss/functions';
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/mixins';
+
+.meta-map {
+  position: relative;
+  // Leaflet panes use z-index up to 1000: keep the link above them
+  isolation: isolate;
+}
+
+.meta-map-link {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  z-index: 1001;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: var(--ms-shadow);
+  color: var(--ms-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+
+  svg {
+    color: var(--ms-primary);
+  }
+
+  &:hover {
+    border-color: var(--ms-border-strong);
+    color: var(--ms-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ms-primary);
+    outline-offset: 2px;
+  }
+}
 
 .meta-card {
   overflow: hidden;
@@ -252,7 +298,6 @@ export default {
   line-height: 1.3;
   vertical-align: middle;
 }
-
 
 .meta-dot {
   display: inline-block;

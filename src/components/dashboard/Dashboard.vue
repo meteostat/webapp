@@ -486,6 +486,7 @@ export default defineComponent({
 @import 'bootstrap/scss/variables';
 @import 'bootstrap/scss/mixins';
 @import '~/style/toolbar.scss';
+@import '~/style/calendar.scss';
 
 // Place pages fill this slot (station picker); hide it elsewhere
 .toolbar-extra {
@@ -539,71 +540,18 @@ export default defineComponent({
   }
 }
 
-// v-calendar, themed with the app's primary color and tokens
+// v-calendar, themed like the other date pickers (style/calendar.scss)
 .date-range-calendar.vc-container,
 .date-range-calendar .vc-blue {
-  --vc-font-family: inherit;
-  --vc-rounded-full: 8px;
-  --vc-hover-bg: var(--ms-surface-2);
-  --vc-focus-ring: 0 0 0 3px rgba(var(--ms-primary-rgb), 0.2);
-  --vc-header-arrow-color: var(--ms-muted);
-  --vc-header-arrow-hover-bg: var(--ms-surface-2);
-  --vc-header-title-color: var(--ms-ink);
-  --vc-weekday-color: var(--ms-subtle);
-  --vc-weeknumber-color: var(--ms-border-strong);
-  --vc-color: var(--ms-text);
-  --vc-accent-50: #eef7fd;
-  --vc-accent-100: #d9edf9;
-  --vc-accent-200: #cbe5f5;
-  --vc-accent-300: #80c2e8;
-  --vc-accent-400: #3fa2da;
-  --vc-accent-500: #0e88cf;
-  --vc-accent-600: #{$primary};
-  --vc-accent-700: #05649e;
-  --vc-accent-800: #054f7d;
-  --vc-accent-900: #043b5d;
+  @include calendar-theme;
 }
 
 .date-range-calendar.vc-container {
+  @include calendar-layout;
+
   padding: 0.5rem 0.25rem 0.75rem;
   border: 1px solid var(--ms-border) !important;
   border-radius: 12px;
-
-  .vc-header {
-    margin-bottom: 0.5rem;
-  }
-
-  .vc-title {
-    font-size: 0.95rem;
-    font-weight: 600;
-  }
-
-  .vc-arrow {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-  }
-
-  .vc-weekday {
-    font-size: 0.72rem;
-    font-weight: 600;
-    text-transform: uppercase;
-  }
-
-  .vc-day {
-    min-height: 36px;
-  }
-
-  .vc-day-content {
-    width: 34px;
-    height: 34px;
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-
-  .vc-weeknumber-content {
-    font-style: normal;
-  }
 }
 
 .date-range-options {

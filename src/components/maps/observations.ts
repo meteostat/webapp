@@ -156,13 +156,15 @@ export function buildObservations(
 }
 
 /**
- * Latest observation of a station at or before `time`, if it's at most MAX_AGE old
+ * Latest observation of a station at or before `time`, if it's at most `maxAge` old
+ * (hourly data: 0, only values of exactly that hour)
  */
 export function valueAt(
   data: Pick<ObservationData, 'base'>,
   series: ObservationSeries,
   station: number,
-  time: number
+  time: number,
+  maxAge = MAX_AGE
 ): ObservedValue | undefined {
   const target = (time - data.base) / MINUTE;
   let low = series.offsets[station];
@@ -175,7 +177,7 @@ export function valueAt(
     else high = middle - 1;
   }
   const observed = data.base + series.minutes[low] * MINUTE;
-  if (time - observed > MAX_AGE) return undefined;
+  if (time - observed > maxAge) return undefined;
   // Float32 → the value as reported (e.g. 1013.2, not 1013.2000122)
   return [Number(series.values[low].toPrecision(6)), observed];
 }

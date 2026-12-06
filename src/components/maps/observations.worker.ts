@@ -17,7 +17,9 @@ const STATIONS_URL = 'https://data.meteostat.net/stations.parquet';
 const FUTURE_TOLERANCE = 10 * 60 * 1000;
 
 async function download(url: string): Promise<{ buffer: ArrayBuffer; modified: number | null }> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  // Revalidate (ETag) instead of using a cached copy: the file changes every few minutes, but
+  // the server allows caching it for longer
+  const response = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(60_000) });
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   const modified = Date.parse(response.headers.get('last-modified') ?? '');
   return { buffer: await response.arrayBuffer(), modified: Number.isNaN(modified) ? null : modified };

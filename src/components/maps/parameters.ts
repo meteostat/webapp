@@ -7,7 +7,7 @@
 import { tempScale, prcpScale, wspdScale, presScale, buildScale, ColorScale } from '~/utils/colorScale';
 import { CONDITION_GROUPS, conditionGroup } from '~/utils/conditions';
 
-/** Data sets the map can show. Only the real-time observations are available for now. */
+/** Data sets the map can show */
 export type MapMode = 'observations' | 'hourly' | 'daily' | 'monthly';
 
 export interface MapModeDefinition {
@@ -16,11 +16,13 @@ export interface MapModeDefinition {
   icon: string;
   /** Shown but disabled until the time-chunked bulk files are available */
   available: boolean;
+  /** Available, but still in development or limited (e.g. recent years only) */
+  beta?: boolean;
 }
 
 export const MAP_MODES: MapModeDefinition[] = [
-  { id: 'observations', icon: 'tower-broadcast', available: true },
-  { id: 'hourly', icon: 'clock', available: false },
+  { id: 'observations', icon: 'tower-broadcast', available: true, beta: true },
+  { id: 'hourly', icon: 'clock', available: true, beta: true },
   { id: 'daily', icon: 'calendar-day', available: false },
   { id: 'monthly', icon: 'calendar-days', available: false }
 ];
