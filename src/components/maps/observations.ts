@@ -74,17 +74,21 @@ const toMs = (time: Date | number | bigint): number =>
 const isValue = (value: unknown): value is number => typeof value === 'number' && !Number.isNaN(value);
 
 /**
- * @param rows        [station, time, source, ...values] in the order of `columns`
+ * @param allRows     [station, time, source, ...values] in the order of `columns`
  * @param columns     Parameter columns contained in each row after station, time and source
  * @param stationRows Weather station metadata
  * @param locale      Language of the station names
+ * @param latest      Ignore observations after this time (ms since epoch), e.g. when the file was generated
  */
 export function buildObservations(
-  rows: ObservationRow[],
+  allRows: ObservationRow[],
   columns: readonly ObservationColumn[],
   stationRows: StationRow[],
-  locale = 'en'
+  locale = 'en',
+  latest = Infinity
 ): ObservationData {
+  // A single row with a wrong (future) time would move "now" and hide all other observations
+  const rows = Number.isFinite(latest) ? allRows.filter((row) => toMs(row[1]) <= latest) : allRows;
   let updated = -Infinity;
   for (const row of rows) updated = Math.max(updated, toMs(row[1]));
   // Minutes are stored as Uint16: keep the window within 45 days (the file covers a few days)
