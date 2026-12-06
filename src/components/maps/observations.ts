@@ -74,7 +74,7 @@ const toMs = (time: Date | number | bigint): number =>
 const isValue = (value: unknown): value is number => typeof value === 'number' && !Number.isNaN(value);
 
 /**
- * @param rows        [station, time, source, ...values] in the order of `columns`
+ * @param allRows     [station, time, source, ...values] in the order of `columns`
  * @param columns     Parameter columns contained in each row after station, time and source
  * @param stationRows Weather station metadata
  * @param locale      Language of the station names
