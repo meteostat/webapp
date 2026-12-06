@@ -12,6 +12,7 @@ import type { MapPoint } from './observations';
 import { colorOf, formatValue, textColorOn, type MapParameter, type UnitSystem } from './parameters';
 import { MIN_ZOOM, MAX_ZOOM, DEFAULT_VIEW, sameView, wrapLon, type MapView } from './view';
 import { CONDITION_GROUPS, conditionGroup, conditionIcon } from '~/utils/conditions';
+import { flagUrl } from '~/utils/flags';
 
 type Leaflet = typeof import('leaflet');
 
@@ -42,10 +43,20 @@ interface Handles {
   points: MapPoint[];
   /** The map is moving to the `view` prop: don't report that move back */
   following: boolean;
+  /** One tooltip for all markers: opens on hover and keyboard focus */
+  tooltip: import('leaflet').Tooltip | null;
+  /** Marker the tooltip belongs to */
+  hovered: import('leaflet').Marker | null;
 }
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (value: string): string => value.replace(/[&<>"']/g, (c) => ESCAPES[c]);
+
+/** Height of a station marker (see .map-station) */
+const STATION_HEIGHT = 22;
+
+/** A mouse or similar pointer is available (not only touch) */
+const canHover = (): boolean => typeof matchMedia === 'undefined' || matchMedia('(hover: hover)').matches;
 
 export default defineComponent({
   name: 'StationMap',
@@ -87,6 +98,16 @@ export default defineComponent({
     clusterTitle: {
       type: Function as PropType<(count: number, aggregate: ClusterAggregate) => string>,
       default: (count: number) => `${count}`
+    },
+    /** Name of a weather condition code (categorical parameter) */
+    conditionName: {
+      type: Function as PropType<(code: number) => string>,
+      default: (code: number) => String(code)
+    },
+    /** Name of a weather condition group (clusters of a categorical parameter) */
+    groupName: {
+      type: Function as PropType<(id: string) => string>,
+      default: (id: string) => id
     }
   },
 
@@ -94,7 +115,16 @@ export default defineComponent({
 
   setup() {
     // Leaflet and the cluster index stay out of Vue's reactivity (plain object, set in mounted)
-    const h: Handles = { leaflet: null, map: null, layer: null, index: null, points: [], following: false };
+    const h: Handles = {
+      leaflet: null,
+      map: null,
+      layer: null,
+      index: null,
+      points: [],
+      following: false,
+      tooltip: null,
+      hovered: null
+    };
     return { h };
   },
 
@@ -153,6 +183,9 @@ export default defineComponent({
 
     this.h.layer = L.layerGroup().addTo(map);
     this.h.map = map;
+    this.h.tooltip = L.tooltip({ direction: 'top', opacity: 1, className: 'map-tip' });
+    // The markers under the tooltip move: hide it until the next hover
+    map.on('movestart zoomstart', () => this.hideTooltip());
     map.on('moveend', () => {
       this.render();
       if (!this.h.following) this.$emit('move', this.currentView());
@@ -163,6 +196,7 @@ export default defineComponent({
   },
 
   beforeUnmount() {
+    this.hideTooltip();
     this.h.map?.remove();
     this.h.map = null;
   },
@@ -217,6 +251,8 @@ export default defineComponent({
       const zoom = Math.round(map.getZoom());
       const center = map.getCenter().lng;
 
+      // The hovered marker is replaced (e.g. other time step): its tooltip would be outdated
+      this.hideTooltip();
       layer.clearLayers();
       for (const feature of index.getClusters(bbox, zoom)) {
         const [lon, lat] = feature.geometry.coordinates;
@@ -226,25 +262,32 @@ export default defineComponent({
 
         if (props.cluster) {
           const clusterId = (feature.properties as any).cluster_id as number;
-          const marker = L.marker(position, {
-            icon: this.clusterIcon(props as ClusterProps),
-            title: this.clusterTitle(props.count!, this.parameter.categorical ? 'mostCommon' : 'average'),
-            riseOnHover: true
-          });
+          const cluster = props as ClusterProps;
+          const marker = L.marker(position, { icon: this.clusterIcon(cluster), riseOnHover: true });
           marker.on('click', () => {
+            this.hideTooltip();
             map.setView(position, Math.min(index.getClusterExpansionZoom(clusterId), map.getMaxZoom()));
           });
+          this.addTooltip(
+            marker,
+            this.clusterSize(cluster.count) / 2,
+            () => this.clusterTooltip(cluster),
+            this.clusterTitle(cluster.count, this.parameter.categorical ? 'mostCommon' : 'average')
+          );
           layer.addLayer(marker);
         } else {
           const point = this.h.points[props.index!];
           const station = point.station;
           const marker = L.marker(position, {
             icon: this.stationIcon(point),
-            title: station.name,
             riseOnHover: true,
             zIndexOffset: station.id === this.selected ? 1000 : 0
           });
-          marker.on('click', () => this.$emit('select', station));
+          marker.on('click', () => {
+            this.hideTooltip();
+            this.$emit('select', station);
+          });
+          this.addTooltip(marker, STATION_HEIGHT / 2, () => this.stationTooltip(point), station.name);
           layer.addLayer(marker);
         }
       }
@@ -265,8 +308,7 @@ export default defineComponent({
         color = colorOf(this.parameter, mean);
         label = formatValue(this.parameter, mean, this.units, this.locale);
       }
-      // 34px for two stations, up to 50px for thousands
-      const size = Math.round(Math.min(50, 30 + Math.log2(count) * 2));
+      const size = this.clusterSize(count);
       return this.h.leaflet!.divIcon({
         className: 'map-marker',
         iconSize: [0, 0],
@@ -274,6 +316,92 @@ export default defineComponent({
           `<div class="map-cluster" style="--marker-bg:${color};--marker-fg:${textColorOn(color)};` +
           `--marker-size:${size}px"><span>${label}</span></div>`
       });
+    },
+
+    /** Diameter of a cluster marker: 34px for two stations, up to 50px for thousands */
+    clusterSize(count: number): number {
+      return Math.round(Math.min(50, 30 + Math.log2(count) * 2));
+    },
+
+    /**
+     * Show the shared tooltip while the pointer is over the marker or it has keyboard focus
+     * @param radius  Half the marker height: the tooltip opens above it
+     * @param content HTML of the tooltip (built when it opens)
+     * @param label   Accessible name of the marker (the tooltip is visual only)
+     */
+    addTooltip(marker: import('leaflet').Marker, radius: number, content: () => string, label: string) {
+      const show = () => {
+        const { map, tooltip, leaflet: L } = this.h;
+        if (!map || !tooltip || !L) return;
+        this.h.hovered = marker;
+        tooltip.options.offset = L.point(0, -radius - 2);
+        tooltip.setLatLng(marker.getLatLng()).setContent(content()).openOn(map);
+      };
+      const hide = () => {
+        if (this.h.hovered === marker) this.hideTooltip();
+      };
+      marker.on('mouseover', () => {
+        // Taps on touch screens emulate mouseover: the station panel shows the details there
+        if (canHover()) show();
+      });
+      marker.on('mouseout', hide);
+      marker.on('add', () => {
+        const element = marker.getElement();
+        if (!element) return;
+        element.setAttribute('role', 'button');
+        element.setAttribute('aria-label', label);
+        element.addEventListener('focus', show);
+        element.addEventListener('blur', hide);
+      });
+    },
+
+    hideTooltip() {
+      const { map, tooltip } = this.h;
+      this.h.hovered = null;
+      if (map && tooltip) map.closeTooltip(tooltip);
+    },
+
+    /** Value with unit, e.g. "12 °C", or the weather condition */
+    valueHtml(value: number): string {
+      const color = colorOf(this.parameter, value);
+      if (this.parameter.categorical) {
+        return (
+          `<span class="map-tip-swatch" style="background:${color}"></span>` +
+          `<span class="map-tip-value">${esc(this.conditionName(Math.round(value)))}</span>`
+        );
+      }
+      const unit = this.parameter.unit[this.units];
+      return (
+        `<span class="map-tip-swatch" style="background:${color}"></span>` +
+        `<span class="map-tip-value">${formatValue(this.parameter, value, this.units, this.locale)}` +
+        (unit ? ` <small>${esc(unit)}</small>` : '') +
+        '</span>'
+      );
+    },
+
+    stationTooltip({ station, value }: MapPoint): string {
+      return (
+        `<div class="map-tip-head"><img src="${flagUrl(station.country)}" alt="" width="16" height="12">` +
+        `<strong>${esc(station.name)}</strong></div>` +
+        `<div class="map-tip-row">${this.valueHtml(value)}</div>`
+      );
+    },
+
+    clusterTooltip({ sum, count, groups }: ClusterProps): string {
+      let value: string;
+      if (this.parameter.categorical) {
+        // Same group as the cluster icon
+        const group = CONDITION_GROUPS.reduce((best, item) =>
+          (groups[item.id] ?? 0) >= (groups[best.id] ?? 0) ? item : best
+        );
+        value =
+          `<span class="map-tip-swatch" style="background:${group.color}"></span>` +
+          `<span class="map-tip-value">${esc(this.groupName(group.id))}</span>`;
+      } else {
+        value = this.valueHtml(sum / count);
+      }
+      const title = this.clusterTitle(count, this.parameter.categorical ? 'mostCommon' : 'average');
+      return `<div class="map-tip-row">${value}</div><div class="map-tip-note">${esc(title)}</div>`;
     },
 
     stationIcon({ station, value, wdir }: MapPoint) {
@@ -293,8 +421,8 @@ export default defineComponent({
         className: 'map-marker',
         iconSize: [0, 0],
         html:
-          `<div class="map-station${selected}" style="--marker-bg:${color};--marker-fg:${text}" ` +
-          `aria-label="${esc(station.name)}">${arrow}<span>${label}</span></div>`
+          `<div class="map-station${selected}" style="--marker-bg:${color};--marker-fg:${text}">` +
+          `${arrow}<span>${label}</span></div>`
       });
     },
 
@@ -400,6 +528,83 @@ export default defineComponent({
     width: 9px;
     height: 9px;
     flex-shrink: 0;
+  }
+}
+
+/* Tooltip of the hovered marker (Leaflet tooltip, restyled) */
+.leaflet-tooltip.map-tip {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--ms-border, #dee2e6);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow:
+    0 10px 24px -6px rgba(15, 27, 45, 0.22),
+    0 2px 6px -2px rgba(15, 27, 45, 0.12);
+  color: var(--ms-ink, #0f1b2d);
+  font-family: inherit;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  // Never in the way of the marker below it
+  pointer-events: none;
+
+  // Pointer to the marker
+  &.leaflet-tooltip-top::before {
+    border-top-color: #fff;
+    filter: drop-shadow(0 1px 0 var(--ms-border, #dee2e6));
+  }
+
+  .map-tip-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 260px;
+    margin-bottom: 0.25rem;
+
+    img {
+      flex-shrink: 0;
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px rgb(0 0 0 / 8%);
+      object-fit: cover;
+    }
+
+    strong {
+      overflow: hidden;
+      font-weight: 600;
+      text-overflow: ellipsis;
+    }
+  }
+
+  .map-tip-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .map-tip-swatch {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+  }
+
+  .map-tip-value {
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+
+    small {
+      color: var(--ms-muted, #5b6b7f);
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+  }
+
+  .map-tip-note {
+    margin-top: 0.15rem;
+    color: var(--ms-muted, #5b6b7f);
+    font-size: 0.72rem;
   }
 }
 

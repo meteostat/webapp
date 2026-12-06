@@ -32,6 +32,8 @@
         >
           <icon :icon="['fas', playing ? 'pause' : 'play']" />
         </button>
+        <!-- Phones: the selected time instead of the slider -->
+        <span class="map-timeline-time" aria-live="polite">{{ compactTime }}</span>
       </div>
 
       <!-- Track: hour ticks, labels and the slider on top -->
@@ -78,6 +80,7 @@
           <icon :icon="['fas', 'chevron-right']" />
         </button>
         <button
+          v-if="live"
           type="button"
           class="map-timeline-latest"
           :class="{ active: modelValue === steps.length - 1 }"
@@ -114,8 +117,8 @@ export interface TimelineLabels {
 }
 
 /**
- * Timeline of the map: hourly steps (ms since epoch) and the latest observations as the last step.
- * v-model is the index of the selected step.
+ * Timeline of the map: hourly steps (ms since epoch) and, if `live`, the latest observations as
+ * the last step. v-model is the index of the selected step.
  */
 export default defineComponent({
   name: 'MapTimeline',
@@ -136,6 +139,11 @@ export default defineComponent({
     labels: {
       type: Object as PropType<TimelineLabels>,
       required: true
+    },
+    /** The last step is the latest observations ("Now" button); false for past data */
+    live: {
+      type: Boolean,
+      default: true
     },
     /** Shown in the bubble below the time, e.g. the number of stations */
     info: {
@@ -165,7 +173,8 @@ export default defineComponent({
 
     ticks(): Array<{ index: number; position: number; label: string; day: boolean; wide: boolean }> {
       const weekday = new Intl.DateTimeFormat(this.locale, { weekday: 'short' });
-      const isLatest = (index: number) => index === this.steps.length - 1 && this.steps[index] % HOUR !== 0;
+      const isLatest = (index: number) =>
+        this.live && index === this.steps.length - 1 && this.steps[index] % HOUR !== 0;
       return this.steps.map((time, index) => {
         const hour = new Date(time).getHours();
         const day = hour === 0 && !isLatest(index);
@@ -181,6 +190,17 @@ export default defineComponent({
       });
     },
 
+    /** Phones: e.g. "01:00 PM" (hourly data: the day is shown by the date picker) or "Sat 01:00 PM" */
+    compactTime(): string {
+      const time = this.steps[this.modelValue];
+      if (time === undefined) return '';
+      return new Date(time).toLocaleString(this.locale, {
+        weekday: this.live ? 'short' : undefined,
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    },
+
     bubble(): { title: string; subtitle: string } {
       const time = this.steps[this.modelValue];
       if (time === undefined) return { title: '', subtitle: '' };
@@ -191,7 +211,7 @@ export default defineComponent({
         hour: '2-digit',
         minute: '2-digit'
       });
-      const latest = this.modelValue === this.steps.length - 1;
+      const latest = this.live && this.modelValue === this.steps.length - 1;
       const subtitle = [latest ? this.labels.latest : this.labels.localTime, this.info].filter(Boolean).join(' · ');
       return { title, subtitle };
     }
@@ -301,6 +321,53 @@ $thumb: 14px;
   &:focus-visible {
     outline: 2px solid var(--ms-primary);
     outline-offset: 1px;
+  }
+}
+
+.map-timeline-time {
+  display: none;
+}
+
+/*
+ * Phones: only the play button and the selected time, in a small pill. The component's box is
+ * dissolved (display: contents), so the page can place the pill and the legend separately.
+ */
+@include media-breakpoint-down(md) {
+  .map-timeline {
+    display: contents;
+  }
+
+  .map-timeline-bar {
+    gap: 0;
+    height: 40px;
+    padding: 0 0.8rem 0 0.25rem;
+    border-radius: 999px;
+  }
+
+  .map-timeline-track,
+  .map-timeline-buttons:last-child,
+  .map-timeline-button:not(.map-timeline-play) {
+    display: none;
+  }
+
+  .map-timeline-buttons {
+    gap: 0.5rem;
+  }
+
+  .map-timeline-play {
+    width: 30px;
+    height: 30px;
+    margin-left: 0;
+    font-size: 0.7rem;
+  }
+
+  .map-timeline-time {
+    display: inline;
+    color: var(--ms-ink);
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
   }
 }
 
@@ -525,6 +592,19 @@ $thumb: 14px;
   span {
     color: var(--ms-subtle);
     font-size: 0.65rem;
+  }
+
+  // Phones: only the time
+  @include media-breakpoint-down(md) {
+    padding: 0.25rem 0.55rem;
+
+    strong {
+      font-size: 0.75rem;
+    }
+
+    span {
+      display: none;
+    }
   }
 
   // Pointer to the handle

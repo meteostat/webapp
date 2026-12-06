@@ -1,0 +1,174 @@
+/**
+ * Web Worker: reads one day of the hourly bulk files (range requests for the day's row groups)
+ * and stations.parquet, and posts the series per station and parameter.
+ *
+ * Unlike observations.worker.ts, it stays alive while the map is open: it keeps the file
+ * metadata (~1 MB per year) and the stations, so switching days only fetches the day's data.
+ *
+ * Message in:  { id: number, from: number, to: number, locale: string }
+ * Message out: { id: number, ok: true, data: ObservationData } | { id: number, ok: false, error: string }
+ */
+import {
+  asyncBufferFromUrl,
+  parquetMetadataAsync,
+  parquetRead,
+  parquetReadObjects,
+  type FileMetaData
+} from 'hyparquet';
+import { compressors } from 'hyparquet-compressors';
+import { OBSERVATION_COLUMNS } from './parameters';
+import { buildObservations, transferables, type ObservationRow, type StationRow } from './observations';
+import { hourlyUrl, rowRange, yearsOf, type RowGroupInfo } from './hourly';
+
+const STATIONS_URL = 'https://data.meteostat.net/stations.parquet';
+
+/**
+ * fetch for the Parquet reader: only accepts partial responses to range requests. A server or
+ * CDN that ignores the Range header answers with the whole file (~850 MB for a year of hourly
+ * data), which hyparquet would download: cancel it and fail instead (load() retries once).
+ */
+const rangeFetch: typeof fetch = async (input, init) => {
+  const response = await fetch(input, {
+    ...init,
+    // Revalidate cached ranges (ETag): the current year's file is regenerated while the server
+    // allows caching it for a day, and old and new ranges of a file must not be combined
+    cache: 'no-cache',
+    signal: init?.signal ?? AbortSignal.timeout(60_000)
+  });
+  if (!new Headers(init?.headers).has('range') || response.status === 206) return response;
+  await response.body?.cancel();
+  throw Object.assign(new Error(`${String(input)}: range request answered with HTTP ${response.status}`), {
+    status: response.status
+  });
+};
+
+/** The current year's file is regenerated regularly: read its metadata again after this time */
+const METADATA_TTL = 15 * 60 * 1000;
+
+interface HourlyFile {
+  url: string;
+  byteLength: number;
+  /** Last-Modified (ms since epoch), null if unknown */
+  modified: number | null;
+  metadata: FileMetaData;
+  groups: RowGroupInfo[];
+  loaded: number;
+}
+
+const files = new Map<number, Promise<HourlyFile>>();
+let stations: Promise<StationRow[]> | null = null;
+
+const toMs = (value: unknown): number | null =>
+  value instanceof Date ? value.getTime() : typeof value === 'bigint' ? Number(value) : null;
+
+async function openFile(year: number): Promise<HourlyFile> {
+  const url = hourlyUrl(year);
+  // Size and date from the first byte (Content-Range is exposed via CORS): no separate HEAD request
+  const probe = await rangeFetch(url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(30_000) });
+  await probe.body?.cancel();
+  const byteLength = Number(probe.headers.get('content-range')?.split('/')[1]);
+  if (!Number.isInteger(byteLength) || byteLength <= 0) throw new Error(`${url}: unknown file size`);
+  const modified = Date.parse(probe.headers.get('last-modified') ?? '');
+  const file = await asyncBufferFromUrl({ url, byteLength, fetch: rangeFetch });
+  const metadata = await parquetMetadataAsync(file);
+  const time = metadata.schema.findIndex((element) => element.name === 'time') - 1;
+  const groups = metadata.row_groups.map((group) => {
+    const statistics = group.columns[time]?.meta_data?.statistics;
+    return {
+      rows: Number(group.num_rows),
+      min: toMs(statistics?.min_value),
+      max: toMs(statistics?.max_value)
+    };
+  });
+  return {
+    url,
+    byteLength,
+    modified: Number.isNaN(modified) ? null : modified,
+    metadata,
+    groups,
+    loaded: Date.now()
+  };
+}
+
+async function getFile(year: number, fresh: boolean): Promise<HourlyFile> {
+  const cached = files.get(year);
+  if (cached && !fresh) {
+    const file = await cached.catch(() => null);
+    if (file && Date.now() - file.loaded < METADATA_TTL) return file;
+  }
+  const opened = openFile(year);
+  files.set(year, opened);
+  opened.catch(() => files.delete(year));
+  return opened;
+}
+
+function getStations(): Promise<StationRow[]> {
+  stations ??= (async () => {
+    const response = await fetch(STATIONS_URL, { cache: 'no-cache', signal: AbortSignal.timeout(60_000) });
+    if (!response.ok) throw new Error(`${STATIONS_URL}: HTTP ${response.status}`);
+    return (await parquetReadObjects({
+      file: await response.arrayBuffer(),
+      compressors,
+      columns: ['id', 'name', 'names', 'country', 'latitude', 'longitude', 'elevation']
+    })) as StationRow[];
+  })();
+  stations.catch(() => (stations = null));
+  return stations;
+}
+
+/** Rows of a year's file within [from, to), up to the time the file was generated */
+async function readRows(year: number, from: number, to: number, fresh: boolean): Promise<ObservationRow[]> {
+  let file: HourlyFile;
+  try {
+    file = await getFile(year, fresh);
+  } catch (error) {
+    // No file yet: a new year (a local day can reach into the next UTC year)
+    if ((error as { status?: number }).status === 404) return [];
+    throw error;
+  }
+  const range = rowRange(file.groups, from, to);
+  if (!range) return [];
+  // Later rows are model forecasts, not data of the past
+  const latest = Math.min(file.modified ?? Infinity, Date.now());
+  let data: unknown[][] = [];
+  await parquetRead({
+    file: await asyncBufferFromUrl({ url: file.url, byteLength: file.byteLength, fetch: rangeFetch }),
+    metadata: file.metadata,
+    compressors,
+    columns: ['station', 'time', ...OBSERVATION_COLUMNS],
+    rowStart: range[0],
+    rowEnd: range[1],
+    onComplete: (rows) => {
+      data = rows as unknown[][];
+    }
+  });
+  const rows: ObservationRow[] = [];
+  for (const [station, time, ...values] of data) {
+    const ms = toMs(time) ?? (time as number);
+    // The hourly files have no source column: keep the row layout of observations.parquet
+    if (ms >= from && ms < to && ms <= latest) rows.push([station, ms, null, ...values] as ObservationRow);
+  }
+  return rows;
+}
+
+async function load(from: number, to: number, locale: string) {
+  const read = async (fresh: boolean) =>
+    (await Promise.all(yearsOf(from, to).map((year) => readRows(year, from, to, fresh)))).flat();
+  const [rows, stationRows] = await Promise.all([
+    // The file may have been regenerated since its metadata was read, or a request failed:
+    // retry once with fresh metadata
+    read(false).catch(() => read(true)),
+    getStations()
+  ]);
+  return buildObservations(rows, OBSERVATION_COLUMNS, stationRows, locale);
+}
+
+self.onmessage = async (event: MessageEvent<{ id: number; from: number; to: number; locale: string }>) => {
+  const { id, from, to, locale } = event.data;
+  try {
+    const data = await load(from, to, locale ?? 'en');
+    self.postMessage({ id, ok: true, data }, { transfer: transferables(data) });
+  } catch (error) {
+    self.postMessage({ id, ok: false, error: String(error) });
+  }
+};
