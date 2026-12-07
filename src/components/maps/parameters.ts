@@ -23,7 +23,7 @@ export interface MapModeDefinition {
 export const MAP_MODES: MapModeDefinition[] = [
   { id: 'observations', icon: 'tower-broadcast', available: true, beta: true },
   { id: 'hourly', icon: 'clock', available: true, beta: true },
-  { id: 'daily', icon: 'calendar-day', available: false },
+  { id: 'daily', icon: 'calendar-day', available: true, beta: true },
   { id: 'monthly', icon: 'calendar-days', available: false }
 ];
 
@@ -42,10 +42,16 @@ export const OBSERVATION_COLUMNS = [
 ] as const;
 export type ObservationColumn = (typeof OBSERVATION_COLUMNS)[number];
 
+/** Parameter columns of the daily bulk files the map reads */
+export const DAILY_COLUMNS = ['temp', 'tmin', 'tmax', 'rhum', 'prcp', 'snwd', 'wspd', 'wpgt', 'pres', 'cldc'] as const;
+
+/** Columns of any data set the map reads */
+export type MapColumn = ObservationColumn | (typeof DAILY_COLUMNS)[number];
+
 export type UnitSystem = 'metric' | 'imperial';
 
 export interface MapParameter {
-  id: ObservationColumn;
+  id: MapColumn;
   /** FontAwesome icon (registered in app.ts) */
   icon: string;
   /** Modes that provide this parameter */
@@ -71,6 +77,8 @@ export interface MapParameter {
    * show their most common group instead of an average
    */
   categorical?: boolean;
+  /** Different scale per mode, e.g. for daily totals */
+  scales?: Partial<Record<MapMode, Pick<MapParameter, 'min' | 'max' | 'ticks'>>>;
 }
 
 const humidityScale = buildScale(['#d7a557', '#efe3a1', '#9ccfc0', '#51aed4', '#4d6fb7', '#6a4fa3']);
@@ -93,9 +101,33 @@ export const MAP_PARAMETERS: MapParameter[] = [
     digits: { metric: 0, imperial: 0 }
   },
   {
+    id: 'tmin',
+    icon: 'temperature-low',
+    modes: ['daily'],
+    min: -30,
+    max: 40,
+    colors: tempScale,
+    ticks: [-30, -15, 0, 15, 30],
+    unit: { metric: '°C', imperial: '°F' },
+    imperial: (v) => (v * 9) / 5 + 32,
+    digits: { metric: 0, imperial: 0 }
+  },
+  {
+    id: 'tmax',
+    icon: 'temperature-high',
+    modes: ['daily'],
+    min: -30,
+    max: 40,
+    colors: tempScale,
+    ticks: [-30, -15, 0, 15, 30],
+    unit: { metric: '°C', imperial: '°F' },
+    imperial: (v) => (v * 9) / 5 + 32,
+    digits: { metric: 0, imperial: 0 }
+  },
+  {
     id: 'rhum',
     icon: 'droplet',
-    modes: ['observations', 'hourly'],
+    modes: ['observations', 'hourly', 'daily'],
     min: 0,
     max: 100,
     colors: humidityScale,
@@ -114,7 +146,11 @@ export const MAP_PARAMETERS: MapParameter[] = [
     ticks: [0, 2.5, 5, 7.5, 10],
     unit: { metric: 'mm', imperial: 'in' },
     imperial: (v) => v / 25.4,
-    digits: { metric: 1, imperial: 2 }
+    digits: { metric: 1, imperial: 2 },
+    // Daily and monthly totals are much larger than hourly ones
+    scales: {
+      daily: { min: 0, max: 40, ticks: [0, 10, 20, 30, 40] }
+    }
   },
   {
     id: 'snwd',
@@ -169,7 +205,7 @@ export const MAP_PARAMETERS: MapParameter[] = [
   {
     id: 'cldc',
     icon: 'cloud',
-    modes: ['observations', 'hourly'],
+    modes: ['observations', 'hourly', 'daily'],
     min: 0,
     max: 8,
     colors: cloudScale,
@@ -206,19 +242,33 @@ export const clusterRadius = (level: unknown): number =>
   MAP_DENSITIES[typeof level === 'number' && Number.isInteger(level) ? level : DEFAULT_DENSITY] ??
   MAP_DENSITIES[DEFAULT_DENSITY];
 
-export const parametersFor = (mode: MapMode): MapParameter[] => MAP_PARAMETERS.filter((p) => p.modes.includes(mode));
+/** A parameter with the scale of a mode */
+const withScale = (parameter: MapParameter, mode?: MapMode): MapParameter => {
+  const scale = mode && parameter.scales?.[mode];
+  return scale ? { ...parameter, ...scale } : parameter;
+};
 
-export const findParameter = (id: unknown): MapParameter | undefined => MAP_PARAMETERS.find((p) => p.id === id);
+/** Parameters of a mode, with the mode's scales */
+export const parametersFor = (mode: MapMode): MapParameter[] =>
+  MAP_PARAMETERS.filter((p) => p.modes.includes(mode)).map((p) => withScale(p, mode));
+
+/** A parameter by id, with the scale of a mode if given */
+export function findParameter(id: unknown, mode?: MapMode): MapParameter | undefined {
+  const parameter = MAP_PARAMETERS.find((p) => p.id === id);
+  return parameter && withScale(parameter, mode);
+}
 
 const scales = new Map<string, ColorScale>();
 
 /** Color of a metric value */
 export function colorOf(parameter: MapParameter, value: number): string {
   if (parameter.categorical) return conditionGroup(Math.round(value))?.color ?? '#adb5bd';
-  let scale = scales.get(parameter.id);
+  // Per range: a parameter can have a different scale per mode
+  const key = `${parameter.id}:${parameter.min}:${parameter.max}`;
+  let scale = scales.get(key);
   if (!scale) {
     scale = new ColorScale(parameter.colors, parameter.min, parameter.max, parameter.zero ?? null);
-    scales.set(parameter.id, scale);
+    scales.set(key, scale);
   }
   // A (cluster) value that is shown as zero gets the zero color, too
   const rounded = Number(value.toFixed(parameter.digits.metric));

@@ -17,8 +17,8 @@
           class="map-timeline-button"
           :title="labels.previous"
           :aria-label="labels.previous"
-          :disabled="modelValue <= 0"
-          @click="go(modelValue - 1)"
+          :disabled="modelValue <= 0 && !hasPrevious"
+          @click="previous"
         >
           <icon :icon="['fas', 'chevron-left']" />
         </button>
@@ -27,7 +27,7 @@
           class="map-timeline-button map-timeline-play"
           :title="playing ? labels.pause : labels.play"
           :aria-label="playing ? labels.pause : labels.play"
-          :disabled="steps.length < 2"
+          :disabled="steps.length < 2 && !hasNext"
           @click="playing ? pause() : play()"
         >
           <icon :icon="['fas', playing ? 'pause' : 'play']" />
@@ -74,8 +74,8 @@
           class="map-timeline-button"
           :title="labels.next"
           :aria-label="labels.next"
-          :disabled="modelValue >= steps.length - 1"
-          @click="go(modelValue + 1)"
+          :disabled="modelValue >= steps.length - 1 && !hasNext"
+          @click="next"
         >
           <icon :icon="['fas', 'chevron-right']" />
         </button>
@@ -118,7 +118,9 @@ export interface TimelineLabels {
 
 /**
  * Timeline of the map: hourly steps (ms since epoch) and, if `live`, the latest observations as
- * the last step. v-model is the index of the selected step.
+ * the last step; or daily steps (dates as UTC midnights, shown in UTC). v-model is the index of
+ * the selected step. Previous, next and playback continue into the previous or next range
+ * (`hasPrevious` / `hasNext`), which the parent loads.
  */
 export default defineComponent({
   name: 'MapTimeline',
@@ -145,6 +147,25 @@ export default defineComponent({
       type: Boolean,
       default: true
     },
+    /** Steps are hours (local time) or dates (UTC midnights) */
+    unit: {
+      type: String as PropType<'hour' | 'day'>,
+      default: 'hour'
+    },
+    /** There are steps before the first one / after the last one (the previous or next day or month) */
+    hasPrevious: {
+      type: Boolean,
+      default: false
+    },
+    hasNext: {
+      type: Boolean,
+      default: false
+    },
+    /** The parent is loading other steps (e.g. after `next-range`) */
+    loading: {
+      type: Boolean,
+      default: false
+    },
     /** Shown in the bubble below the time, e.g. the number of stations */
     info: {
       type: String,
@@ -152,11 +173,17 @@ export default defineComponent({
     }
   },
 
-  emits: ['update:modelValue'],
+  /**
+   * previous-range / next-range: go to the last step of the previous range or the first step of
+   * the next one (e.g. the previous or next day); the parent loads it and selects that step
+   */
+  emits: ['update:modelValue', 'previous-range', 'next-range'],
 
   data() {
     return {
       playing: false,
+      /** While playing: the first step when the next range was requested, until it's loaded */
+      waitingFor: null as number | null,
       timer: undefined as ReturnType<typeof setInterval> | undefined
     };
   },
@@ -172,6 +199,7 @@ export default defineComponent({
     },
 
     ticks(): Array<{ index: number; position: number; label: string; day: boolean; wide: boolean }> {
+      if (this.unit === 'day') return this.dayTicks;
       const weekday = new Intl.DateTimeFormat(this.locale, { weekday: 'short' });
       const isLatest = (index: number) =>
         this.live && index === this.steps.length - 1 && this.steps[index] % HOUR !== 0;
@@ -190,10 +218,30 @@ export default defineComponent({
       });
     },
 
-    /** Phones: e.g. "01:00 PM" (hourly data: the day is shown by the date picker) or "Sat 01:00 PM" */
+    /** Dates: the month at the 1st, the day of the month on Mondays */
+    dayTicks(): Array<{ index: number; position: number; label: string; day: boolean; wide: boolean }> {
+      const month = new Intl.DateTimeFormat(this.locale, { month: 'short', timeZone: 'UTC' });
+      return this.steps.map((time, index) => {
+        const date = new Date(time);
+        const first = date.getUTCDate() === 1;
+        const monday = date.getUTCDay() === 1;
+        return {
+          index,
+          position: index / this.last,
+          label: first ? month.format(time) : monday ? String(date.getUTCDate()) : '',
+          day: first,
+          wide: first || monday
+        };
+      });
+    },
+
+    /** Phones: e.g. "01:00 PM" (hourly data: the day is shown by the date picker), "Sat 01:00 PM" or "Sat 5" */
     compactTime(): string {
       const time = this.steps[this.modelValue];
       if (time === undefined) return '';
+      if (this.unit === 'day') {
+        return new Date(time).toLocaleDateString(this.locale, { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+      }
       return new Date(time).toLocaleString(this.locale, {
         weekday: this.live ? 'short' : undefined,
         hour: '2-digit',
@@ -204,6 +252,15 @@ export default defineComponent({
     bubble(): { title: string; subtitle: string } {
       const time = this.steps[this.modelValue];
       if (time === undefined) return { title: '', subtitle: '' };
+      if (this.unit === 'day') {
+        const date = new Date(time).toLocaleDateString(this.locale, {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          timeZone: 'UTC'
+        });
+        return { title: date, subtitle: this.info };
+      }
       const title = new Date(time).toLocaleString(this.locale, {
         weekday: 'short',
         day: 'numeric',
@@ -221,6 +278,13 @@ export default defineComponent({
     steps() {
       // New data while playing: keep going from the current step
       if (this.modelValue > this.steps.length - 1) this.go(this.steps.length - 1);
+    },
+
+    loading(loading: boolean) {
+      if (loading || this.waitingFor === null) return;
+      // The next range didn't load (same steps as before): stop instead of retrying
+      if (this.steps[0] === this.waitingFor) this.pause();
+      this.waitingFor = null;
     }
   },
 
@@ -230,7 +294,7 @@ export default defineComponent({
 
   methods: {
     go(index: number) {
-      const clamped = Math.min(Math.max(0, index), this.steps.length - 1);
+      const clamped = Math.max(0, Math.min(index, this.steps.length - 1));
       if (clamped !== this.modelValue) this.$emit('update:modelValue', clamped);
     },
 
@@ -239,21 +303,38 @@ export default defineComponent({
       this.go(Number((event.target as HTMLInputElement).value));
     },
 
+    previous() {
+      if (this.modelValue > 0) this.go(this.modelValue - 1);
+      else if (this.hasPrevious) this.$emit('previous-range');
+    },
+
+    next() {
+      if (this.modelValue < this.steps.length - 1) this.go(this.modelValue + 1);
+      else if (this.hasNext) this.$emit('next-range');
+    },
+
     play() {
-      // From the start if the latest step is selected
-      if (this.modelValue >= this.steps.length - 1) this.go(0);
+      // From the start if the latest step is selected (and there's nothing after it)
+      if (this.modelValue >= this.steps.length - 1 && !this.hasNext) this.go(0);
       this.playing = true;
       this.timer = setInterval(() => {
-        if (this.modelValue >= this.steps.length - 1) {
+        // Wait for the next range
+        if (this.waitingFor !== null || this.loading) return;
+        if (this.modelValue < this.steps.length - 1) {
+          this.go(this.modelValue + 1);
+        } else if (this.hasNext) {
+          // Continue with the next day or month
+          this.waitingFor = this.steps[0];
+          this.$emit('next-range');
+        } else {
           this.pause();
-          return;
         }
-        this.go(this.modelValue + 1);
       }, PLAY_INTERVAL);
     },
 
     pause() {
       this.playing = false;
+      this.waitingFor = null;
       clearInterval(this.timer);
     }
   }
