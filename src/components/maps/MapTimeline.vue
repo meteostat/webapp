@@ -177,7 +177,8 @@ export default defineComponent({
    * previous-range / next-range: go to the last step of the previous range or the first step of
    * the next one (e.g. the previous or next day); the parent loads it and selects that step
    */
-  emits: ['update:modelValue', 'previous-range', 'next-range'],
+  /** playing: playback started (true) or stopped (false) */
+  emits: ['update:modelValue', 'previous-range', 'next-range', 'playing'],
 
   data() {
     return {
@@ -275,6 +276,10 @@ export default defineComponent({
   },
 
   watch: {
+    playing(playing: boolean) {
+      this.$emit('playing', playing);
+    },
+
     steps() {
       // New data while playing: keep going from the current step
       if (this.modelValue > this.steps.length - 1) this.go(this.steps.length - 1);

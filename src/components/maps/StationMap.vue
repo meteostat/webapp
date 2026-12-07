@@ -13,6 +13,15 @@ import { colorOf, formatValue, textColorOn, type MapParameter, type UnitSystem }
 import { MIN_ZOOM, MAX_ZOOM, DEFAULT_VIEW, sameView, wrapLon, type MapMarker, type MapView } from './view';
 import { CONDITION_GROUPS, conditionGroup, conditionIcon } from '~/utils/conditions';
 import { flagUrl } from '~/utils/flags';
+import {
+  MAP_OVERLAYS,
+  cloudPixels,
+  loadTimeRange,
+  overlayTime,
+  wmsTime,
+  type MapOverlay,
+  type OverlayId
+} from './overlays';
 
 type Leaflet = typeof import('leaflet');
 
@@ -34,6 +43,24 @@ export type ClusterAggregate = 'average' | 'mostCommon';
 /** Clusters are formed up to this zoom level; at the highest zoom level every station is shown */
 const CLUSTER_MAX_ZOOM = MAX_ZOOM - 1;
 
+/** An overlay layer and the time of its image */
+interface OverlaySlot {
+  layer: import('leaflet').TileLayer;
+  time: number;
+  attribution: string;
+  /** The attribution is shown (once the layer is visible) */
+  attributed: boolean;
+}
+
+interface OverlayState {
+  /** Layer on the map */
+  shown: OverlaySlot | null;
+  /** Layer of another time, invisible until its tiles are loaded (no flicker) */
+  pending: OverlaySlot | null;
+  /** Number of the latest update: older ones that finish later are ignored */
+  request: number;
+}
+
 interface Handles {
   leaflet: Leaflet | null;
   map: import('leaflet').Map | null;
@@ -49,6 +76,9 @@ interface Handles {
   hovered: import('leaflet').Marker | null;
   /** Pin of the `marker` prop */
   pin: import('leaflet').Marker | null;
+  overlays: Partial<Record<OverlayId, OverlayState>>;
+  /** Tile layer class of the cloud overlay (created once Leaflet is loaded) */
+  CloudLayer: (new (url: string, options: import('leaflet').WMSOptions) => import('leaflet').TileLayer.WMS) | null;
 }
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -56,6 +86,46 @@ const esc = (value: string): string => value.replace(/[&<>"']/g, (c) => ESCAPES[
 
 /** Height of a station marker (see .map-station) */
 const STATION_HEIGHT = 22;
+
+/**
+ * WMS tile layer that turns the greyscale infrared image into clouds on a transparent background
+ * (see cloudPixels): the tiles are canvases
+ */
+function cloudLayerClass(L: Leaflet): NonNullable<Handles['CloudLayer']> {
+  return L.TileLayer.WMS.extend({
+    createTile(
+      this: import('leaflet').TileLayer.WMS,
+      coords: import('leaflet').Coords,
+      done: import('leaflet').DoneCallback
+    ) {
+      const size = this.getTileSize();
+      const canvas = document.createElement('canvas') as HTMLCanvasElement & { complete?: boolean };
+      canvas.width = size.x;
+      canvas.height = size.y;
+      // Leaflet discards tiles that aren't complete when the zoom changes (as it does for images)
+      canvas.complete = false;
+      const image = new Image();
+      image.crossOrigin = 'anonymous';
+      image.onload = () => {
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        if (context) {
+          context.drawImage(image, 0, 0, size.x, size.y);
+          const pixels = context.getImageData(0, 0, size.x, size.y);
+          cloudPixels(pixels.data);
+          context.putImageData(pixels, 0, 0);
+        }
+        canvas.complete = true;
+        done(undefined, canvas);
+      };
+      image.onerror = () => {
+        canvas.complete = true;
+        done(new Error('Cloud tile failed to load'), canvas);
+      };
+      image.src = this.getTileUrl(coords);
+      return canvas;
+    }
+  }) as unknown as NonNullable<Handles['CloudLayer']>;
+}
 
 /** A mouse or similar pointer is available (not only touch) */
 const canHover = (): boolean => typeof matchMedia === 'undefined' || matchMedia('(hover: hover)').matches;
@@ -96,6 +166,16 @@ export default defineComponent({
       type: Object as PropType<MapMarker | null>,
       default: null
     },
+    /** Weather overlays (satellite clouds) */
+    overlays: {
+      type: Array as PropType<OverlayId[]>,
+      default: () => []
+    },
+    /** Selected time (ms since epoch): the overlays show their image closest to it */
+    time: {
+      type: Number as PropType<number | null>,
+      default: null
+    },
     /** Station ID that is highlighted */
     selected: {
       type: String as PropType<string | null>,
@@ -118,7 +198,8 @@ export default defineComponent({
     }
   },
 
-  emits: ['select', 'move'],
+  /** overlay-time: (id, time of the image shown or null if there's none for the selected time) */
+  emits: ['select', 'move', 'overlay-time'],
 
   setup() {
     // Leaflet and the cluster index stay out of Vue's reactivity (plain object, set in mounted)
@@ -131,7 +212,9 @@ export default defineComponent({
       following: false,
       tooltip: null,
       hovered: null,
-      pin: null
+      pin: null,
+      overlays: {},
+      CloudLayer: null
     };
     return { h };
   },
@@ -151,6 +234,12 @@ export default defineComponent({
     },
     marker() {
       this.drawPin();
+    },
+    overlays() {
+      this.updateOverlays();
+    },
+    time() {
+      this.updateOverlays();
     },
     view(view: MapView) {
       const current = this.currentView();
@@ -192,6 +281,13 @@ export default defineComponent({
       attribution: TILE_ATTRIBUTION
     }).addTo(map);
 
+    // Weather overlays: above the base map, below the markers
+    for (const overlay of MAP_OVERLAYS) {
+      const pane = map.createPane(`overlay-${overlay.id}`);
+      pane.style.zIndex = String(overlay.zIndex);
+      pane.style.pointerEvents = 'none';
+    }
+
     this.h.layer = L.layerGroup().addTo(map);
     this.h.map = map;
     this.h.tooltip = L.tooltip({ direction: 'top', opacity: 1, className: 'map-tip' });
@@ -205,6 +301,7 @@ export default defineComponent({
 
     this.rebuild();
     this.drawPin();
+    this.updateOverlays();
   },
 
   beforeUnmount() {
@@ -214,6 +311,84 @@ export default defineComponent({
   },
 
   methods: {
+    updateOverlays() {
+      for (const overlay of MAP_OVERLAYS) this.updateOverlay(overlay);
+    },
+
+    /** Show the overlay's image for the selected time, if it's enabled */
+    async updateOverlay(overlay: MapOverlay) {
+      if (!this.h.map) return;
+      const state = (this.h.overlays[overlay.id] ??= { shown: null, pending: null, request: 0 });
+      const request = ++state.request;
+      const time = this.time;
+      let image: number | null = null;
+      if (this.overlays.includes(overlay.id) && time !== null) {
+        const range = await loadTimeRange(overlay);
+        if (request !== state.request || !this.h.map) return;
+        image = range ? overlayTime(overlay, range, time) : null;
+        this.$emit('overlay-time', overlay.id, image);
+      }
+
+      if (image === null) {
+        this.removeSlot(state.pending);
+        this.removeSlot(state.shown);
+        state.pending = state.shown = null;
+        return;
+      }
+      if (state.pending?.time === image) return;
+      this.removeSlot(state.pending);
+      state.pending = null;
+      if (state.shown?.time === image) return;
+
+      const slot: OverlaySlot = {
+        layer: this.overlayLayer(overlay, image),
+        time: image,
+        attribution: overlay.attribution,
+        attributed: false
+      };
+      state.pending = slot;
+      slot.layer.once('load', () => {
+        if (state.pending !== slot) return;
+        slot.layer.setOpacity(overlay.opacity);
+        this.removeSlot(state.shown);
+        this.h.map?.attributionControl.addAttribution(slot.attribution);
+        slot.attributed = true;
+        state.shown = slot;
+        state.pending = null;
+      });
+      slot.layer.addTo(this.h.map);
+    },
+
+    /** WMS layer of an overlay image (invisible until it's loaded) */
+    overlayLayer(overlay: MapOverlay, time: number): import('leaflet').TileLayer {
+      const L = this.h.leaflet!;
+      const options = {
+        layers: overlay.layer,
+        styles: overlay.style,
+        format: 'image/png',
+        transparent: true,
+        version: '1.3.0',
+        // Fewer, larger images: the services render each one on request
+        tileSize: 512,
+        pane: `overlay-${overlay.id}`,
+        opacity: 0,
+        // Not an option of Leaflet's: a WMS parameter
+        time: wmsTime(time)
+      } as import('leaflet').WMSOptions;
+      if (overlay.clouds) {
+        this.h.CloudLayer ??= cloudLayerClass(L);
+        return new this.h.CloudLayer(overlay.url, options);
+      }
+      return L.tileLayer.wms(overlay.url, options);
+    },
+
+    removeSlot(slot: OverlaySlot | null) {
+      if (!slot) return;
+      slot.layer.remove();
+      if (slot.attributed) this.h.map?.attributionControl.removeAttribution(slot.attribution);
+      slot.attributed = false;
+    },
+
     /** Rebuild the cluster index for the current points */
     rebuild() {
       this.h.points = this.points;
