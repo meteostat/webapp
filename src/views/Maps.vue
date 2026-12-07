@@ -568,7 +568,7 @@ export default defineComponent({
       this.timeTimer = setTimeout(() => this.writeTime(), TIME_DELAY);
     },
 
-    /** Forget the image times of overlays that were switched off (outdated when switched on again) */
+    /** Update overlayTime; while playing, delay updates so overlays only change after OVERLAY_DELAY */
     time: {
       handler(time: number | null) {
         clearTimeout(this.overlayTimer);
