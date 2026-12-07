@@ -43,6 +43,11 @@ export interface ObservationSeries {
   /** Minutes since ObservationData.base */
   minutes: Uint16Array;
   values: Float32Array;
+  /**
+   * Source of each value: 0 if unknown, otherwise ObservationData.sources[id - 1]
+   * (observations.parquet only: the map doesn't load the source columns of the bulk files)
+   */
+  sources?: Uint8Array;
 }
 
 export interface ObservationData {
@@ -54,6 +59,8 @@ export interface ObservationData {
   /** Oldest and newest observation time (ms since epoch); null if there are no observations */
   oldest: number | null;
   updated: number | null;
+  /** Source names (e.g. "metar") the series' `sources` refer to */
+  sources: string[];
 }
 
 /** Columns in the order they're requested from observations.parquet */
@@ -126,6 +133,17 @@ export function buildObservations(
   }
   entries.sort((a, b) => a.station - b.station || a.time - b.time);
 
+  // Sources as 1-based ids (0: unknown), if the rows have any
+  const sources: string[] = [];
+  const sourceIds = new Map<string, number>();
+  for (const { row } of entries) {
+    const source = row[2];
+    if (source && !sourceIds.has(source) && sources.length < 255) {
+      sources.push(source);
+      sourceIds.set(source, sources.length);
+    }
+  }
+
   const series: Partial<Record<MapColumn, ObservationSeries>> = {};
   columns.forEach((column, c) => {
     // Count the values per station, then fill
@@ -136,6 +154,7 @@ export function buildObservations(
     for (let i = 0; i < stations.length; i++) offsets[i + 1] += offsets[i];
     const minutes = new Uint16Array(offsets[stations.length]);
     const values = new Float32Array(offsets[stations.length]);
+    const ids = sources.length ? new Uint8Array(offsets[stations.length]) : undefined;
     const next = offsets.slice(0, stations.length);
     for (const { station, time, row } of entries) {
       const value = row[c + 3];
@@ -143,8 +162,9 @@ export function buildObservations(
       const position = next[station]++;
       minutes[position] = Math.round((time - base) / MINUTE);
       values[position] = value;
+      if (ids && row[2]) ids[position] = sourceIds.get(row[2]) ?? 0;
     }
-    series[column] = { offsets, minutes, values };
+    series[column] = ids ? { offsets, minutes, values, sources: ids } : { offsets, minutes, values };
   });
 
   return {
@@ -152,8 +172,30 @@ export function buildObservations(
     series,
     base,
     oldest: Number.isFinite(oldest) ? oldest : null,
-    updated: Number.isFinite(updated) ? updated : null
+    updated: Number.isFinite(updated) ? updated : null,
+    sources
   };
+}
+
+/** Position of the latest entry of a station at or before `time`, if it's at most `maxAge` old */
+function entryAt(
+  data: Pick<ObservationData, 'base'>,
+  series: ObservationSeries,
+  station: number,
+  time: number,
+  maxAge: number
+): number | undefined {
+  const target = (time - data.base) / MINUTE;
+  let low = series.offsets[station];
+  let high = series.offsets[station + 1] - 1;
+  if (high < low || series.minutes[low] > target) return undefined;
+  // Last entry with minutes <= target
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (series.minutes[middle] <= target) low = middle;
+    else high = middle - 1;
+  }
+  return time - (data.base + series.minutes[low] * MINUTE) > maxAge ? undefined : low;
 }
 
 /**
@@ -167,21 +209,24 @@ export function valueAt(
   time: number,
   maxAge = MAX_AGE
 ): ObservedValue | undefined {
-  if (!series) return undefined;
-  const target = (time - data.base) / MINUTE;
-  let low = series.offsets[station];
-  let high = series.offsets[station + 1] - 1;
-  if (high < low || series.minutes[low] > target) return undefined;
-  // Last entry with minutes <= target
-  while (low < high) {
-    const middle = (low + high + 1) >> 1;
-    if (series.minutes[middle] <= target) low = middle;
-    else high = middle - 1;
-  }
-  const observed = data.base + series.minutes[low] * MINUTE;
-  if (time - observed > maxAge) return undefined;
+  const entry = series && entryAt(data, series, station, time, maxAge);
+  if (entry === undefined) return undefined;
   // Float32 → the value as reported (e.g. 1013.2, not 1013.2000122)
-  return [Number(series.values[low].toPrecision(6)), observed];
+  return [Number(series!.values[entry].toPrecision(6)), data.base + series!.minutes[entry] * MINUTE];
+}
+
+/** Source of the value `valueAt()` returns, if known */
+export function sourceAt(
+  data: Pick<ObservationData, 'base' | 'sources'>,
+  series: ObservationSeries | undefined,
+  station: number,
+  time: number,
+  maxAge = MAX_AGE
+): string | undefined {
+  if (!series?.sources) return undefined;
+  const entry = entryAt(data, series, station, time, maxAge);
+  const id = entry === undefined ? 0 : series.sources[entry];
+  return id ? data.sources[id - 1] : undefined;
 }
 
 /**
@@ -211,4 +256,7 @@ export interface MapPoint {
 
 /** Typed arrays of the data, to transfer them from the worker */
 export const transferables = (data: ObservationData): ArrayBuffer[] =>
-  Object.values(data.series).flatMap((s) => [s!.offsets.buffer, s.minutes.buffer, s.values.buffer] as ArrayBuffer[]);
+  Object.values(data.series).flatMap(
+    (s) =>
+      [s!.offsets.buffer, s.minutes.buffer, s.values.buffer, ...(s.sources ? [s.sources.buffer] : [])] as ArrayBuffer[]
+  );

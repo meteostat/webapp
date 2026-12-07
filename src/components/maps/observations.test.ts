@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildObservations,
   valueAt,
+  sourceAt,
   timelineSteps,
+  transferables,
   MAX_AGE,
   TIMELINE_PERIOD,
   type ObservationRow,
@@ -84,6 +86,34 @@ describe('buildObservations', () => {
     ]);
     expect(valueAt(withFuture, withFuture.series.temp, 1, t('2026-12-05T23:00:00Z'))).toBeUndefined();
     expect(timelineSteps(withFuture).at(-1)).toBe(t('2026-12-05T11:00:00Z'));
+  });
+
+  it('keeps the source of each value', () => {
+    const { temp, pres } = data.series;
+    expect(data.sources).toEqual(['dwd_poi', 'metar']);
+    expect(sourceAt(data, temp, 0, t('2026-12-05T11:00:00Z'))).toBe('metar');
+    expect(sourceAt(data, temp, 0, t('2026-12-05T10:30:00Z'))).toBe('dwd_poi');
+    expect(sourceAt(data, pres, 0, t('2026-12-05T11:00:00Z'))).toBe('dwd_poi');
+    // No value, or too old
+    expect(sourceAt(data, temp, 0, t('2026-12-05T09:59:00Z'))).toBeUndefined();
+    expect(sourceAt(data, temp, 1, t('2026-12-05T09:00:00Z') + MAX_AGE + 60_000)).toBeUndefined();
+    expect(transferables(data)).toHaveLength(2 * 4);
+  });
+
+  it('has no sources without a source column (bulk files)', () => {
+    const noSources = buildObservations(
+      rows.map(([station, time, , ...values]) => [station, time, null, ...values] as ObservationRow),
+      columns,
+      stations
+    );
+    expect(noSources.sources).toEqual([]);
+    expect(noSources.series.temp?.sources).toBeUndefined();
+    expect(sourceAt(noSources, noSources.series.temp, 0, t('2026-12-05T11:00:00Z'))).toBeUndefined();
+    expect(valueAt(noSources, noSources.series.temp, 0, t('2026-12-05T11:00:00Z'))).toEqual([
+      3.5,
+      t('2026-12-05T10:50:00Z')
+    ]);
+    expect(transferables(noSources)).toHaveLength(2 * 3);
   });
 
   it('handles an empty file', () => {

@@ -171,7 +171,8 @@ async function readRows(
   const rows: ObservationRow[] = [];
   for (const [station, time, ...values] of data) {
     const ms = toMs(time) ?? (time as number);
-    // The bulk files have no source column: keep the row layout of observations.parquet
+    // The map doesn't read the bulk files' *_source columns (only observations show sources):
+    // keep the row layout of observations.parquet
     if (ms >= from && ms < to && ms + dataset.duration <= latest)
       rows.push([station, ms, null, ...values] as ObservationRow);
   }

@@ -78,6 +78,9 @@
         <footer class="maps-station-foot">
           <span v-if="selectedTime && loaded?.mode === 'observations'">
             {{ t('observed', { time: formatTime(selectedTime) }) }}
+            <template v-if="stationSources.length">
+              · {{ t('source', { sources: stationSources.join(', ') }, stationSources.length) }}
+            </template>
           </span>
           <router-link :to="$lp(`/station/${selected.id}`)" class="maps-station-link">
             {{ t('viewStation') }}
@@ -190,8 +193,10 @@ import {
   monthRange,
   utcDate
 } from '~/components/maps/daily';
+import providers from '~/data/providers.json';
 import {
   valueAt,
+  sourceAt,
   MAX_AGE,
   timelineSteps,
   type MapPoint,
@@ -514,7 +519,7 @@ export default defineComponent({
     },
 
     /** Values of the selected station at the selected time, current parameter first */
-    stationValues(): Array<{ id: string; icon: string; value: string; unit: string }> {
+    stationValues(): Array<{ id: string; icon: string; value: string; unit: string; source?: string }> {
       const { data, time, selected } = this;
       if (!data || time === null || !selected) return [];
       return [...this.parameters]
@@ -530,11 +535,18 @@ export default defineComponent({
                   value: item.categorical
                     ? this.t(`conditions.${Math.round(observed[0])}`)
                     : formatValue(item, observed[0], this.units, this.locale),
-                  unit: item.unit[this.units]
+                  unit: item.unit[this.units],
+                  source: sourceAt(data, data.series[item.id], selected.index, time, this.maxAge)
                 }
               ]
             : [];
         });
+    },
+
+    /** Names of the sources of the selected station's values, the current parameter's first */
+    stationSources(): string[] {
+      const ids = this.stationValues.flatMap((item) => (item.source ? [item.source] : []));
+      return [...new Set(ids)].map((id) => providers.find((provider) => provider.id === id)?.name ?? id);
     },
 
     selectedTime(): number | null {
@@ -1196,9 +1208,11 @@ $navbar-height: 61px;
       "wpgt": "Wind Gust",
       "pres": "Pressure",
       "cldc": "Cloud Cover",
+      "tsun": "Sunshine Duration",
       "coco": "Weather Condition"
     },
     "observed": "Observed {time}",
+    "source": "Source: {sources} | Sources: {sources}",
     "stationCount": "{count} station | {count} stations",
     "clusterTitle": "{count} weather station | {count} weather stations (average)",
     "viewStation": "Weather station",
@@ -1312,9 +1326,11 @@ $navbar-height: 61px;
       "wpgt": "Windböen",
       "pres": "Luftdruck",
       "cldc": "Bewölkung",
+      "tsun": "Sonnenscheindauer",
       "coco": "Wetterlage"
     },
     "observed": "Beobachtet {time}",
+    "source": "Quelle: {sources} | Quellen: {sources}",
     "stationCount": "{count} Station | {count} Stationen",
     "clusterTitle": "{count} Wetterstation | {count} Wetterstationen (Durchschnitt)",
     "viewStation": "Wetterstation",
@@ -1428,9 +1444,11 @@ $navbar-height: 61px;
       "wpgt": "Raffiche",
       "pres": "Pressione",
       "cldc": "Copertura nuvolosa",
+      "tsun": "Durata del soleggiamento",
       "coco": "Condizioni meteo"
     },
     "observed": "Osservato {time}",
+    "source": "Fonte: {sources} | Fonti: {sources}",
     "stationCount": "{count} stazione | {count} stazioni",
     "clusterTitle": "{count} stazione meteo | {count} stazioni meteo (media)",
     "viewStation": "Stazione meteo",
@@ -1544,9 +1562,11 @@ $navbar-height: 61px;
       "wpgt": "Ráfagas",
       "pres": "Presión",
       "cldc": "Nubosidad",
+      "tsun": "Horas de sol",
       "coco": "Estado del tiempo"
     },
     "observed": "Observado {time}",
+    "source": "Fuente: {sources} | Fuentes: {sources}",
     "stationCount": "{count} estación | {count} estaciones",
     "clusterTitle": "{count} estación meteorológica | {count} estaciones meteorológicas (promedio)",
     "viewStation": "Estación meteorológica",
@@ -1660,9 +1680,11 @@ $navbar-height: 61px;
       "wpgt": "Windstoten",
       "pres": "Luchtdruk",
       "cldc": "Bewolking",
+      "tsun": "Zonneschijnduur",
       "coco": "Weersgesteldheid"
     },
     "observed": "Waargenomen {time}",
+    "source": "Bron: {sources} | Bronnen: {sources}",
     "stationCount": "{count} station | {count} stations",
     "clusterTitle": "{count} weerstation | {count} weerstations (gemiddelde)",
     "viewStation": "Weerstation",
@@ -1776,9 +1798,11 @@ $navbar-height: 61px;
       "wpgt": "Rafales",
       "pres": "Pression",
       "cldc": "Couverture nuageuse",
+      "tsun": "Durée d'ensoleillement",
       "coco": "Conditions météo"
     },
     "observed": "Observé {time}",
+    "source": "Source : {sources} | Sources : {sources}",
     "stationCount": "{count} station | {count} stations",
     "clusterTitle": "{count} station météo | {count} stations météo (moyenne)",
     "viewStation": "Station météo",
@@ -1892,9 +1916,11 @@ $navbar-height: 61px;
       "wpgt": "Rajadas",
       "pres": "Pressão",
       "cldc": "Nebulosidade",
+      "tsun": "Horas de sol",
       "coco": "Condições do tempo"
     },
     "observed": "Observado {time}",
+    "source": "Fonte: {sources} | Fontes: {sources}",
     "stationCount": "{count} estação | {count} estações",
     "clusterTitle": "{count} estação meteorológica | {count} estações meteorológicas (média)",
     "viewStation": "Estação meteorológica",
@@ -2008,9 +2034,11 @@ $navbar-height: 61px;
       "wpgt": "Порывы ветра",
       "pres": "Давление",
       "cldc": "Облачность",
+      "tsun": "Продолжительность солнечного сияния",
       "coco": "Погодные условия"
     },
     "observed": "Наблюдение {time}",
+    "source": "Источник: {sources} | Источники: {sources}",
     "stationCount": "{count} станция | {count} станций",
     "clusterTitle": "{count} метеостанция | {count} метеостанций (среднее)",
     "viewStation": "Метеостанция",
