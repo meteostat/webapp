@@ -9,7 +9,7 @@
  *
  * Pure functions, so they run in the Web Worker (observations.worker.ts) and in unit tests.
  */
-import type { ObservationColumn } from './parameters';
+import type { MapColumn } from './parameters';
 
 /** An observation is shown for up to this long after it was made */
 export const MAX_AGE = 2 * 60 * 60 * 1000;
@@ -47,7 +47,8 @@ export interface ObservationSeries {
 
 export interface ObservationData {
   stations: MapStation[];
-  series: Record<ObservationColumn, ObservationSeries>;
+  /** Per column of the data set (e.g. the daily data have no wind direction) */
+  series: Partial<Record<MapColumn, ObservationSeries>>;
   /** Time of minute 0 of the series (ms since epoch) */
   base: number;
   /** Oldest and newest observation time (ms since epoch); null if there are no observations */
@@ -82,7 +83,7 @@ const isValue = (value: unknown): value is number => typeof value === 'number' &
  */
 export function buildObservations(
   allRows: ObservationRow[],
-  columns: readonly ObservationColumn[],
+  columns: readonly MapColumn[],
   stationRows: StationRow[],
   locale = 'en',
   latest = Infinity
@@ -125,7 +126,7 @@ export function buildObservations(
   }
   entries.sort((a, b) => a.station - b.station || a.time - b.time);
 
-  const series = {} as Record<ObservationColumn, ObservationSeries>;
+  const series: Partial<Record<MapColumn, ObservationSeries>> = {};
   columns.forEach((column, c) => {
     // Count the values per station, then fill
     const offsets = new Int32Array(stations.length + 1);
@@ -161,11 +162,12 @@ export function buildObservations(
  */
 export function valueAt(
   data: Pick<ObservationData, 'base'>,
-  series: ObservationSeries,
+  series: ObservationSeries | undefined,
   station: number,
   time: number,
   maxAge = MAX_AGE
 ): ObservedValue | undefined {
+  if (!series) return undefined;
   const target = (time - data.base) / MINUTE;
   let low = series.offsets[station];
   let high = series.offsets[station + 1] - 1;
@@ -209,4 +211,4 @@ export interface MapPoint {
 
 /** Typed arrays of the data, to transfer them from the worker */
 export const transferables = (data: ObservationData): ArrayBuffer[] =>
-  Object.values(data.series).flatMap((s) => [s.offsets.buffer, s.minutes.buffer, s.values.buffer] as ArrayBuffer[]);
+  Object.values(data.series).flatMap((s) => [s!.offsets.buffer, s.minutes.buffer, s.values.buffer] as ArrayBuffer[]);

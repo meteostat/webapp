@@ -8,7 +8,7 @@
  * A day is the visitor's local calendar day (the timeline shows local time): it usually spans
  * two UTC row groups.
  *
- * Pure functions, so they run in the Web Worker (hourly.worker.ts) and in unit tests.
+ * Pure functions, so they run in the Web Worker (bulk.worker.ts) and in unit tests.
  */
 
 export const HOURLY_FIRST_YEAR = 2026;
@@ -69,10 +69,10 @@ export function dayRange(value: string): [number, number] {
   return [start, end.getTime()];
 }
 
-/** UTC years a time range [from, to) touches, from HOURLY_FIRST_YEAR on */
-export function yearsOf(from: number, to: number): number[] {
+/** UTC years a time range [from, to) touches, from the first available year on */
+export function yearsOf(from: number, to: number, firstYear = HOURLY_FIRST_YEAR): number[] {
   const years: number[] = [];
-  const first = Math.max(new Date(from).getUTCFullYear(), HOURLY_FIRST_YEAR);
+  const first = Math.max(new Date(from).getUTCFullYear(), firstYear);
   for (let year = first; year <= new Date(to - 1).getUTCFullYear(); year++) years.push(year);
   return years;
 }

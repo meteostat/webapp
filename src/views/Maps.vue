@@ -24,14 +24,16 @@
         @move="setView"
       />
 
-      <!-- Display options (station density), under the zoom control -->
-      <MapOptions
-        class="maps-options"
-        :density="density"
-        :levels="densityLevels"
-        :labels="optionLabels"
-        @update:density="settings.mapDensity = $event"
-      />
+      <!-- Display options (station density) and the user's location, under the zoom control -->
+      <div class="maps-tools">
+        <MapOptions
+          :density="density"
+          :levels="densityLevels"
+          :labels="optionLabels"
+          @update:density="settings.mapDensity = $event"
+        />
+        <MapLocate :labels="locateLabels" @locate="showLocation" />
+      </div>
 
       <!-- Selected station -->
       <section v-if="selected" class="maps-station" :aria-label="selected.name">
@@ -96,7 +98,7 @@
             @update:model-value="setParameter"
           />
           <MapDate
-            v-if="mode === 'hourly'"
+            v-if="mode !== 'observations'"
             :model-value="date"
             :min="minDate"
             :max="maxDate"
@@ -111,9 +113,15 @@
           class="maps-controls-timeline"
           :steps="steps"
           :live="loaded?.mode === 'observations'"
+          :unit="loaded?.mode === 'daily' ? 'day' : 'hour'"
           :locale="locale"
           :labels="timelineLabels"
+          :has-previous="hasPrevious"
+          :has-next="hasNext"
+          :loading="loading"
           :info="t('stationCount', { count: points.length.toLocaleString(locale) }, points.length)"
+          @previous-range="previousRange"
+          @next-range="nextRange"
         >
           <MapLegend
             :parameter="parameter"
@@ -128,13 +136,13 @@
       <!-- Loading / error / empty -->
       <div v-if="loading || (!data && !error)" class="maps-overlay" role="status">
         <span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true" />
-        {{ t(mode === 'hourly' ? 'loadingHourly' : 'loadingData') }}
+        {{ t(loadingKeys[mode]) }}
       </div>
       <div v-else-if="error && !data" class="maps-overlay maps-overlay-error">
         <LoadError @retry="load()" />
       </div>
       <div v-else-if="data && points.length === 0" class="maps-overlay">
-        {{ t(loaded?.mode === 'hourly' ? 'noHourlyData' : 'noData') }}
+        {{ t(noDataKeys[loaded?.mode ?? mode]) }}
       </div>
     </div>
   </div>
@@ -153,9 +161,28 @@ import MapLegend from '~/components/maps/MapLegend.vue';
 import MapTimeline, { type TimelineLabels } from '~/components/maps/MapTimeline.vue';
 import MapPicker, { type MapPickerOption } from '~/components/maps/MapPicker.vue';
 import MapOptions, { type MapOptionsLabels } from '~/components/maps/MapOptions.vue';
+import MapLocate, { type MapLocateLabels } from '~/components/maps/MapLocate.vue';
 import MapDate, { type MapDateLabels } from '~/components/maps/MapDate.vue';
-import type { HourlyLoader } from '~/components/maps/loadHourly';
-import { dayRange, firstDate, formatHour, hourlySelection, hourlySteps, lastDate } from '~/components/maps/hourly';
+import type { BulkLoader } from '~/components/maps/loadBulk';
+import {
+  dayRange,
+  firstDate,
+  formatHour,
+  hourlySelection,
+  hourlySteps,
+  lastDate,
+  shiftDate
+} from '~/components/maps/hourly';
+import {
+  DAY,
+  dailyDate,
+  dailySteps,
+  firstDailyDate,
+  formatUtcDate,
+  lastDailyDate,
+  monthRange,
+  utcDate
+} from '~/components/maps/daily';
 import {
   valueAt,
   MAX_AGE,
@@ -177,7 +204,15 @@ import {
   type MapParameter,
   type UnitSystem
 } from '~/components/maps/parameters';
-import { parseMarker, parseView, sameView, viewQuery, type MapMarker, type MapView } from '~/components/maps/view';
+import {
+  locationQuery,
+  parseMarker,
+  parseView,
+  sameView,
+  viewQuery,
+  type MapMarker,
+  type MapView
+} from '~/components/maps/view';
 
 /** observations.parquet is regenerated every few minutes */
 const REFRESH_INTERVAL = 10 * 60 * 1000;
@@ -188,6 +223,20 @@ const REFRESH_INTERVAL = 10 * 60 * 1000;
  */
 const TIME_DELAY = 250;
 
+const LOADING_KEYS: Record<MapMode, string> = {
+  observations: 'loadingData',
+  hourly: 'loadingHourly',
+  daily: 'loadingDaily',
+  monthly: 'loadingData'
+};
+
+const NO_DATA_KEYS: Record<MapMode, string> = {
+  observations: 'noData',
+  hourly: 'noHourlyData',
+  daily: 'noDailyData',
+  monthly: 'noData'
+};
+
 export default defineComponent({
   name: 'WeatherMaps',
 
@@ -197,6 +246,7 @@ export default defineComponent({
     MapTimeline,
     MapPicker,
     MapOptions,
+    MapLocate,
     MapDate,
     LoadError
   },
@@ -211,25 +261,30 @@ export default defineComponent({
       link: computed(() => [{ rel: 'canonical', href: localizedUrl(locale.value, '/maps') }])
     });
 
-    return { t, locale, settings, flagUrl };
+    return { t, locale, settings, flagUrl, loadingKeys: LOADING_KEYS, noDataKeys: NO_DATA_KEYS };
   },
 
   data() {
     return {
       data: null as ObservationData | null,
-      /** What `data` contains: the mode and, for hourly data, the day [from, to) */
+      /** What `data` contains: the mode and, for hourly and daily data, the day or month [from, to) */
       loaded: null as { mode: MapMode; from: number; to: number } | null,
       /** A (non-background) load is in progress */
       loading: false,
       /** Number of the latest load: older ones that finish later are ignored */
       request: 0,
-      hourlyLoader: null as HourlyLoader | null,
+      bulkLoader: null as BulkLoader | null,
       error: false,
       selected: null as MapStation | null,
       /** Index of the selected timeline step (the last one: latest observations) */
       step: 0,
       refreshTimer: undefined as ReturnType<typeof setInterval> | undefined,
-      /** Writes the selected hour to the URL once the timeline rests for a moment */
+      /**
+       * Step to select once the day or month being loaded is there: its first or last one (the
+       * timeline went on from the end or start of the previous one)
+       */
+      edge: null as 'first' | 'last' | null,
+      /** Writes the selected hour or date to the URL once the timeline rests for a moment */
       timeTimer: undefined as ReturnType<typeof setTimeout> | undefined
     };
   },
@@ -260,47 +315,76 @@ export default defineComponent({
     },
 
     parameter(): MapParameter {
-      const parameter = findParameter(this.$route.query.parameter);
-      return parameter && parameter.modes.includes(this.mode) ? parameter : findParameter(DEFAULT_PARAMETER)!;
+      const parameter = findParameter(this.$route.query.parameter, this.mode);
+      return parameter && parameter.modes.includes(this.mode)
+        ? parameter
+        : findParameter(DEFAULT_PARAMETER, this.mode)!;
     },
 
     /**
-     * Day and hour of the hourly data. URL: ?time=YYYY-MM-DDTHHZ (UTC: the same moment in every
-     * time zone; the day is its local day), else ?date=YYYY-MM-DD, else yesterday
+     * Selected day and time step from the URL.
+     * Hourly data: ?time=YYYY-MM-DDTHHZ (UTC: the same moment in every time zone; the day is its
+     * local day), else ?date=YYYY-MM-DD, else yesterday. Daily data: ?date=YYYY-MM-DD, else yesterday.
+     * time: the step to select (an hour or a date's UTC midnight), null if the URL doesn't name one
      */
-    hourly(): { date: string; time: number | null } {
+    selection(): { date: string; time: number | null } {
+      if (this.mode === 'daily') {
+        const date = dailyDate(this.$route.query.date);
+        return { date, time: utcDate(date) };
+      }
       return hourlySelection(this.$route.query);
     },
 
     date(): string {
-      return this.hourly.date;
+      return this.selection.date;
     },
 
-    /** Hour from the URL (hourly data only) */
+    /** Hour or date from the URL (hourly and daily data only) */
     urlTime(): number | null {
-      return this.mode === 'hourly' ? this.hourly.time : null;
+      return this.mode === 'observations' ? null : this.selection.time;
     },
 
     minDate(): string {
-      return firstDate();
+      return this.mode === 'daily' ? firstDailyDate() : firstDate();
     },
 
     maxDate(): string {
-      return lastDate();
+      return this.mode === 'daily' ? lastDailyDate() : lastDate();
     },
 
-    /** What to load: changes reload the data */
+    /** Time range to load: the local day (hourly data) or the month (daily data) */
+    range(): [number, number] {
+      if (this.mode === 'hourly') return dayRange(this.date);
+      if (this.mode === 'daily') return monthRange(this.date);
+      return [0, 0];
+    },
+
+    /** What to load: changes reload the data (daily data: another date of the month doesn't) */
     source(): string {
-      return this.mode === 'hourly' ? `hourly:${this.date}` : this.mode;
+      return this.mode === 'observations' ? this.mode : `${this.mode}:${this.range[0]}`;
+    },
+
+    /** The day (hourly data) or month (daily data) before the loaded one is available */
+    hasPrevious(): boolean {
+      if (this.mode === 'hourly') return this.date > this.minDate;
+      if (this.mode === 'daily') return formatUtcDate(this.range[0]) > this.minDate;
+      return false;
+    },
+
+    /** The day or month after the loaded one is available */
+    hasNext(): boolean {
+      if (this.mode === 'hourly') return this.date < this.maxDate;
+      if (this.mode === 'daily') return formatUtcDate(this.range[1]) <= this.maxDate;
+      return false;
     },
 
     dateLabels(): MapDateLabels {
       return { date: this.t('date'), previous: this.t('previousDay'), next: this.t('nextDay') };
     },
 
-    /** Observations are shown for a while; hourly data only at its hour */
+    /** Observations are shown for a while; hourly and daily data only at their hour or date */
     maxAge(): number {
-      return this.loaded?.mode === 'hourly' ? 0 : MAX_AGE;
+      return this.loaded?.mode === 'observations' ? MAX_AGE : 0;
     },
 
     /** Map center and zoom (URL: ?lat=…&lon=…&zoom=…) */
@@ -336,6 +420,10 @@ export default defineComponent({
       };
     },
 
+    locateLabels(): MapLocateLabels {
+      return { locate: this.t('locate.title'), failed: this.t('locate.failed') };
+    },
+
     units(): UnitSystem {
       return this.settings.imperial ? 'imperial' : 'metric';
     },
@@ -343,7 +431,9 @@ export default defineComponent({
     steps(): number[] {
       const { data, loaded } = this;
       if (!data || !loaded) return [];
-      return loaded.mode === 'hourly' ? hourlySteps(loaded.from, loaded.to, data.updated) : timelineSteps(data);
+      if (loaded.mode === 'hourly') return hourlySteps(loaded.from, loaded.to, data.updated);
+      if (loaded.mode === 'daily') return dailySteps(loaded.from, loaded.to, data.updated);
+      return timelineSteps(data);
     },
 
     /** Selected time (ms since epoch) */
@@ -364,6 +454,7 @@ export default defineComponent({
           station,
           value: observed[0],
           time: observed[1],
+          // Not in the daily data
           wdir: parameter.direction ? valueAt(data, data.series.wdir, station.index, time, this.maxAge)?.[0] : undefined
         });
       }
@@ -403,7 +494,15 @@ export default defineComponent({
 
     timelineLabels(): TimelineLabels {
       const keys = ['time', 'first', 'previous', 'next', 'play', 'pause', 'latest', 'now', 'localTime'] as const;
-      return Object.fromEntries(keys.map((key) => [key, this.t(`timeline.${key}`)])) as unknown as TimelineLabels;
+      const labels = Object.fromEntries(
+        keys.map((key) => [key, this.t(`timeline.${key}`)])
+      ) as unknown as TimelineLabels;
+      if (this.loaded?.mode === 'daily') {
+        labels.time = this.t('date');
+        labels.previous = this.t('previousDay');
+        labels.next = this.t('nextDay');
+      }
+      return labels;
     }
   },
 
@@ -413,16 +512,24 @@ export default defineComponent({
     },
 
     step() {
-      if (this.loaded?.mode !== 'hourly') return;
+      if (this.loaded?.mode === 'observations') return;
       clearTimeout(this.timeTimer);
       this.timeTimer = setTimeout(() => this.writeTime(), TIME_DELAY);
     },
 
-    /** Other hour of the same day in the URL (e.g. back/forward in the browser) */
+    /**
+     * Other hour of the same day or date of the same month in the URL (e.g. the date picker or
+     * back/forward in the browser)
+     */
     urlTime(time: number | null) {
-      if (time === null || this.loaded?.mode !== 'hourly') return;
+      if (time === null || this.loaded?.mode !== this.mode || this.loaded.mode === 'observations') return;
       const index = this.steps.indexOf(time);
       if (index >= 0) this.step = index;
+      // Daily data: a date of the loaded month without data yet → the latest date (also in the URL)
+      else if (this.loaded.mode === 'daily' && this.loaded.from === this.range[0] && this.steps.length) {
+        this.step = this.steps.length - 1;
+        this.writeTime();
+      }
     }
   },
 
@@ -437,7 +544,7 @@ export default defineComponent({
   beforeUnmount() {
     clearInterval(this.refreshTimer);
     clearTimeout(this.timeTimer);
-    this.hourlyLoader?.dispose();
+    this.bulkLoader?.dispose();
   },
 
   methods: {
@@ -456,14 +563,13 @@ export default defineComponent({
       }
       try {
         let data: ObservationData;
-        let range: [number, number] = [0, 0];
-        if (mode === 'hourly') {
-          range = dayRange(this.date);
-          if (!this.hourlyLoader) {
-            const { createHourlyLoader } = await import('~/components/maps/loadHourly');
-            this.hourlyLoader ??= markRaw(createHourlyLoader());
+        const range = this.range;
+        if (mode === 'hourly' || mode === 'daily') {
+          if (!this.bulkLoader) {
+            const { createBulkLoader } = await import('~/components/maps/loadBulk');
+            this.bulkLoader ??= markRaw(createBulkLoader());
           }
-          data = await this.hourlyLoader.load(range[0], range[1], this.locale);
+          data = await this.bulkLoader.load(mode, range[0], range[1], this.locale);
         } else {
           const { loadObservations } = await import('~/components/maps/loadObservations');
           data = await loadObservations(this.locale);
@@ -477,7 +583,7 @@ export default defineComponent({
         this.loaded = { mode, from: range[0], to: range[1] };
         this.step = this.initialStep(previous, latest, time);
         // After `loading` is reset (finally)
-        if (mode === 'hourly') this.$nextTick(() => this.writeTime());
+        if (mode !== 'observations') this.$nextTick(() => this.writeTime());
         // Point the selection to the refreshed station
         if (this.selected) {
           this.selected = data.stations.find((station) => station.id === this.selected!.id) ?? null;
@@ -502,10 +608,16 @@ export default defineComponent({
     initialStep(previous: MapMode | undefined, latest: boolean, time: number | null): number {
       const steps = this.steps;
       const last = steps.length - 1;
-      // Hour from the URL (e.g. a shared link)
-      if (this.loaded?.mode === 'hourly' && this.urlTime !== null && steps.includes(this.urlTime)) {
+      // Previous / next / playback went on from the day or month before: its last or first step
+      const edge = this.edge;
+      this.edge = null;
+      if (edge && this.loaded?.mode !== 'observations') return edge === 'first' ? 0 : Math.max(0, last);
+      // Hour or date from the URL (e.g. a shared link)
+      if (this.loaded?.mode !== 'observations' && this.urlTime !== null && steps.includes(this.urlTime)) {
         return steps.indexOf(this.urlTime);
       }
+      // Daily data: the URL names the date to show; without data for it yet, the latest one
+      if (this.loaded?.mode === 'daily') return Math.max(0, last);
       if (time === null) return Math.max(0, last);
       if (this.loaded?.mode === 'observations') {
         // Refreshed observations: the same time, unless the latest observations were selected
@@ -519,28 +631,55 @@ export default defineComponent({
 
     setMode(mode: string) {
       if (mode === this.mode || !MAP_MODES.find((item) => item.id === mode)?.available) return;
+      this.edge = null;
+      // Hourly ↔ daily: the same day
+      const date = this.mode === 'observations' ? this.$route.query.date : this.date;
       const query = {
         ...this.$route.query,
         mode: mode === 'observations' ? undefined : mode,
-        // Day and hour only apply to the hourly data
-        date: mode === 'hourly' ? this.$route.query.date : undefined,
-        time: mode === 'hourly' ? this.$route.query.time : undefined
+        // The day applies to hourly and daily data, the hour only to hourly data
+        date: mode === 'hourly' || mode === 'daily' ? date : undefined,
+        time: undefined
       };
       this.$router.replace({ query });
     },
 
-    /** Other day: the hour is set once its data is loaded (the same hour of the day, if available) */
-    setDate(date: string) {
+    /**
+     * Other day. Hourly data: the hour is set once its data is loaded (the same hour of the day,
+     * if available). Daily data: the date is selected, after loading its month if needed.
+     */
+    setDate(date: string, edge: 'first' | 'last' | null = null) {
       clearTimeout(this.timeTimer);
+      this.edge = edge;
       this.$router.replace({ query: { ...this.$route.query, date, time: undefined } });
     },
 
-    /** Selected hour of the hourly data → URL (replaces ?date, which it implies) */
+    /** Timeline before its first step: the last hour of the previous day or date of the previous month */
+    previousRange() {
+      if (!this.hasPrevious) return;
+      this.setDate(this.mode === 'daily' ? formatUtcDate(this.range[0] - DAY) : shiftDate(this.date, -1), 'last');
+    },
+
+    /** Timeline after its last step (also while playing): the first hour of the next day or date of the next month */
+    nextRange() {
+      if (!this.hasNext) return;
+      this.setDate(this.mode === 'daily' ? formatUtcDate(this.range[1]) : shiftDate(this.date, 1), 'first');
+    },
+
+    /**
+     * Selected step → URL. Hourly data: the hour (replaces ?date, which it implies);
+     * daily data: the date.
+     */
     writeTime() {
       const { loaded, time } = this;
-      // Only for the loaded day: not while another day is loading
-      if (this.mode !== 'hourly' || loaded?.mode !== 'hourly' || time === null || this.loading) return;
-      if (loaded.from !== dayRange(this.date)[0]) return;
+      // Only for the loaded day or month: not while another one is loading
+      if (this.mode === 'observations' || loaded?.mode !== this.mode || time === null || this.loading) return;
+      if (loaded.from !== this.range[0]) return;
+      if (loaded.mode === 'daily') {
+        const date = formatUtcDate(time);
+        if (this.$route.query.date !== date) this.$router.replace({ query: { ...this.$route.query, date } });
+        return;
+      }
       const value = formatHour(time);
       if (this.$route.query.time === value && this.$route.query.date === undefined) return;
       this.$router.replace({ query: { ...this.$route.query, time: value, date: undefined } });
@@ -550,6 +689,11 @@ export default defineComponent({
     setView(view: MapView) {
       if (sameView(view, this.view) && this.$route.query.zoom !== undefined) return;
       this.$router.replace({ query: { ...this.$route.query, ...viewQuery(view) } });
+    },
+
+    /** The user's location: marker there, regional view around it */
+    showLocation(lat: number, lon: number) {
+      this.$router.replace({ query: { ...this.$route.query, ...locationQuery(lat, lon, 8) } });
     },
 
     setParameter(id: string) {
@@ -594,8 +738,11 @@ $navbar-height: 61px;
 }
 
 /* Under Leaflet's zoom control (top right); in its place on small screens */
-.maps-options {
+.maps-tools {
   position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   top: 88px;
   right: 10px;
   z-index: 1001;
@@ -672,7 +819,7 @@ $navbar-height: 61px;
 
   @include media-breakpoint-down(lg) {
     flex-direction: row;
-    // Date (hourly data) wraps to a second row on narrow screens
+    // Date (hourly and daily data) wraps to a second row on narrow screens
     flex-wrap: wrap;
     align-items: flex-end;
     max-width: 100%;
@@ -949,17 +1096,22 @@ $navbar-height: 61px;
     "beta": "Beta",
     "betaNotes": {
       "observations": "Beta: still in development",
-      "hourly": "Beta: from 2026 on"
+      "hourly": "Beta: from 2026 on",
+      "daily": "Beta: from 2026 on"
     },
     "date": "Date",
     "previousDay": "Previous day",
     "nextDay": "Next day",
     "loadingHourly": "Loading hourly data…",
     "noHourlyData": "No hourly data for this parameter",
+    "loadingDaily": "Loading daily data…",
+    "noDailyData": "No daily data for this parameter",
     "comingSoon": "Coming soon",
     "parameter": "Parameter",
     "params": {
       "temp": "Temperature",
+      "tmin": "Minimum Temperature",
+      "tmax": "Maximum Temperature",
       "rhum": "Humidity",
       "prcp": "Precipitation",
       "snwd": "Snow Depth",
@@ -1035,6 +1187,10 @@ $navbar-height: 61px;
       "density": "Station density",
       "fewer": "Fewer",
       "more": "More"
+    },
+    "locate": {
+      "title": "Show my location",
+      "failed": "Your location is not available"
     }
   },
   "de": {
@@ -1049,17 +1205,22 @@ $navbar-height: 61px;
     "beta": "Beta",
     "betaNotes": {
       "observations": "Beta: noch in Entwicklung",
-      "hourly": "Beta: ab 2026"
+      "hourly": "Beta: ab 2026",
+      "daily": "Beta: ab 2026"
     },
     "date": "Datum",
     "previousDay": "Vorheriger Tag",
     "nextDay": "Nächster Tag",
     "loadingHourly": "Stündliche Daten werden geladen…",
     "noHourlyData": "Keine stündlichen Daten für diesen Parameter",
+    "loadingDaily": "Tägliche Daten werden geladen…",
+    "noDailyData": "Keine täglichen Daten für diesen Parameter",
     "comingSoon": "Demnächst verfügbar",
     "parameter": "Parameter",
     "params": {
       "temp": "Temperatur",
+      "tmin": "Tiefsttemperatur",
+      "tmax": "Höchsttemperatur",
       "rhum": "Luftfeuchte",
       "prcp": "Niederschlag",
       "snwd": "Schneehöhe",
@@ -1135,6 +1296,10 @@ $navbar-height: 61px;
       "density": "Stationsdichte",
       "fewer": "Weniger",
       "more": "Mehr"
+    },
+    "locate": {
+      "title": "Meinen Standort anzeigen",
+      "failed": "Ihr Standort ist nicht verfügbar"
     }
   },
   "it": {
@@ -1149,17 +1314,22 @@ $navbar-height: 61px;
     "beta": "Beta",
     "betaNotes": {
       "observations": "Beta: ancora in fase di sviluppo",
-      "hourly": "Beta: dal 2026"
+      "hourly": "Beta: dal 2026",
+      "daily": "Beta: dal 2026"
     },
     "date": "Data",
     "previousDay": "Giorno precedente",
     "nextDay": "Giorno successivo",
     "loadingHourly": "Caricamento dei dati orari…",
     "noHourlyData": "Nessun dato orario per questo parametro",
+    "loadingDaily": "Caricamento dei dati giornalieri…",
+    "noDailyData": "Nessun dato giornaliero per questo parametro",
     "comingSoon": "Prossimamente",
     "parameter": "Parametro",
     "params": {
       "temp": "Temperatura",
+      "tmin": "Temperatura minima",
+      "tmax": "Temperatura massima",
       "rhum": "Umidità",
       "prcp": "Precipitazioni",
       "snwd": "Neve al suolo",
@@ -1235,6 +1405,10 @@ $navbar-height: 61px;
       "density": "Densità delle stazioni",
       "fewer": "Meno",
       "more": "Più"
+    },
+    "locate": {
+      "title": "Mostra la mia posizione",
+      "failed": "La tua posizione non è disponibile"
     }
   },
   "es": {
@@ -1249,17 +1423,22 @@ $navbar-height: 61px;
     "beta": "Beta",
     "betaNotes": {
       "observations": "Beta: todavía en desarrollo",
-      "hourly": "Beta: desde 2026"
+      "hourly": "Beta: desde 2026",
+      "daily": "Beta: desde 2026"
     },
     "date": "Fecha",
     "previousDay": "Día anterior",
     "nextDay": "Día siguiente",
     "loadingHourly": "Cargando datos por hora…",
     "noHourlyData": "No hay datos por hora para este parámetro",
+    "loadingDaily": "Cargando datos diarios…",
+    "noDailyData": "No hay datos diarios para este parámetro",
     "comingSoon": "Próximamente",
     "parameter": "Parámetro",
     "params": {
       "temp": "Temperatura",
+      "tmin": "Temperatura mínima",
+      "tmax": "Temperatura máxima",
       "rhum": "Humedad",
       "prcp": "Precipitación",
       "snwd": "Espesor de nieve",
@@ -1335,6 +1514,10 @@ $navbar-height: 61px;
       "density": "Densidad de estaciones",
       "fewer": "Menos",
       "more": "Más"
+    },
+    "locate": {
+      "title": "Mostrar mi ubicación",
+      "failed": "Tu ubicación no está disponible"
     }
   },
   "nl": {
@@ -1349,17 +1532,22 @@ $navbar-height: 61px;
     "beta": "Bèta",
     "betaNotes": {
       "observations": "Bèta: nog in ontwikkeling",
-      "hourly": "Bèta: vanaf 2026"
+      "hourly": "Bèta: vanaf 2026",
+      "daily": "Bèta: vanaf 2026"
     },
     "date": "Datum",
     "previousDay": "Vorige dag",
     "nextDay": "Volgende dag",
     "loadingHourly": "Uurgegevens laden…",
     "noHourlyData": "Geen uurgegevens voor deze parameter",
+    "loadingDaily": "Daggegevens laden…",
+    "noDailyData": "Geen daggegevens voor deze parameter",
     "comingSoon": "Binnenkort beschikbaar",
     "parameter": "Parameter",
     "params": {
       "temp": "Temperatuur",
+      "tmin": "Minimumtemperatuur",
+      "tmax": "Maximumtemperatuur",
       "rhum": "Luchtvochtigheid",
       "prcp": "Neerslag",
       "snwd": "Sneeuwhoogte",
@@ -1435,6 +1623,10 @@ $navbar-height: 61px;
       "density": "Stationsdichtheid",
       "fewer": "Minder",
       "more": "Meer"
+    },
+    "locate": {
+      "title": "Mijn locatie tonen",
+      "failed": "Uw locatie is niet beschikbaar"
     }
   },
   "fr": {
@@ -1449,17 +1641,22 @@ $navbar-height: 61px;
     "beta": "Bêta",
     "betaNotes": {
       "observations": "Bêta : encore en développement",
-      "hourly": "Bêta : à partir de 2026"
+      "hourly": "Bêta : à partir de 2026",
+      "daily": "Bêta : à partir de 2026"
     },
     "date": "Date",
     "previousDay": "Jour précédent",
     "nextDay": "Jour suivant",
     "loadingHourly": "Chargement des données horaires…",
     "noHourlyData": "Aucune donnée horaire pour ce paramètre",
+    "loadingDaily": "Chargement des données journalières…",
+    "noDailyData": "Aucune donnée journalière pour ce paramètre",
     "comingSoon": "Bientôt disponible",
     "parameter": "Paramètre",
     "params": {
       "temp": "Température",
+      "tmin": "Température minimale",
+      "tmax": "Température maximale",
       "rhum": "Humidité",
       "prcp": "Précipitations",
       "snwd": "Hauteur de neige",
@@ -1535,6 +1732,10 @@ $navbar-height: 61px;
       "density": "Densité des stations",
       "fewer": "Moins",
       "more": "Plus"
+    },
+    "locate": {
+      "title": "Afficher ma position",
+      "failed": "Votre position n’est pas disponible"
     }
   },
   "pt": {
@@ -1549,17 +1750,22 @@ $navbar-height: 61px;
     "beta": "Beta",
     "betaNotes": {
       "observations": "Beta: ainda em desenvolvimento",
-      "hourly": "Beta: a partir de 2026"
+      "hourly": "Beta: a partir de 2026",
+      "daily": "Beta: a partir de 2026"
     },
     "date": "Data",
     "previousDay": "Dia anterior",
     "nextDay": "Dia seguinte",
     "loadingHourly": "A carregar dados horários…",
     "noHourlyData": "Sem dados horários para este parâmetro",
+    "loadingDaily": "A carregar dados diários…",
+    "noDailyData": "Sem dados diários para este parâmetro",
     "comingSoon": "Em breve",
     "parameter": "Parâmetro",
     "params": {
       "temp": "Temperatura",
+      "tmin": "Temperatura mínima",
+      "tmax": "Temperatura máxima",
       "rhum": "Umidade",
       "prcp": "Precipitação",
       "snwd": "Altura da neve",
@@ -1635,6 +1841,10 @@ $navbar-height: 61px;
       "density": "Densidade de estações",
       "fewer": "Menos",
       "more": "Mais"
+    },
+    "locate": {
+      "title": "Mostrar a minha localização",
+      "failed": "A sua localização não está disponível"
     }
   },
   "ru": {
@@ -1649,17 +1859,22 @@ $navbar-height: 61px;
     "beta": "Бета",
     "betaNotes": {
       "observations": "Бета: ещё в разработке",
-      "hourly": "Бета: с 2026 года"
+      "hourly": "Бета: с 2026 года",
+      "daily": "Бета: с 2026 года"
     },
     "date": "Дата",
     "previousDay": "Предыдущий день",
     "nextDay": "Следующий день",
     "loadingHourly": "Загрузка почасовых данных…",
     "noHourlyData": "Нет почасовых данных для этого параметра",
+    "loadingDaily": "Загрузка суточных данных…",
+    "noDailyData": "Нет суточных данных для этого параметра",
     "comingSoon": "Скоро появится",
     "parameter": "Параметр",
     "params": {
       "temp": "Температура",
+      "tmin": "Минимальная температура",
+      "tmax": "Максимальная температура",
       "rhum": "Влажность",
       "prcp": "Осадки",
       "snwd": "Высота снега",
@@ -1735,6 +1950,10 @@ $navbar-height: 61px;
       "density": "Плотность станций",
       "fewer": "Меньше",
       "more": "Больше"
+    },
+    "locate": {
+      "title": "Показать моё местоположение",
+      "failed": "Ваше местоположение недоступно"
     }
   }
 }

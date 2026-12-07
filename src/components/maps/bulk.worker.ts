@@ -1,11 +1,12 @@
 /**
- * Web Worker: reads one day of the hourly bulk files (range requests for the day's row groups)
- * and stations.parquet, and posts the series per station and parameter.
+ * Web Worker: reads a time range of the hourly or daily bulk files (range requests for the
+ * range's row groups: one per UTC day or date) and stations.parquet, and posts the series per
+ * station and parameter.
  *
  * Unlike observations.worker.ts, it stays alive while the map is open: it keeps the file
- * metadata (~1 MB per year) and the stations, so switching days only fetches the day's data.
+ * metadata (~1 MB per year) and the stations, so switching days or months only fetches their data.
  *
- * Message in:  { id: number, from: number, to: number, locale: string }
+ * Message in:  { id: number, dataset: BulkDataset, from: number, to: number, locale: string }
  * Message out: { id: number, ok: true, data: ObservationData } | { id: number, ok: false, error: string }
  */
 import {
@@ -16,16 +17,33 @@ import {
   type FileMetaData
 } from 'hyparquet';
 import { compressors } from 'hyparquet-compressors';
-import { OBSERVATION_COLUMNS } from './parameters';
+import { DAILY_COLUMNS, OBSERVATION_COLUMNS, type MapColumn } from './parameters';
 import { buildObservations, transferables, type ObservationRow, type StationRow } from './observations';
-import { hourlyUrl, rowRange, yearsOf, type RowGroupInfo } from './hourly';
+import { HOURLY_FIRST_YEAR, hourlyUrl, rowRange, yearsOf, type RowGroupInfo } from './hourly';
+import { DAILY_FIRST_YEAR, DAY, dailyUrl } from './daily';
+import type { BulkDataset } from './loadBulk';
+
+interface DatasetDefinition {
+  url: (year: number) => string;
+  firstYear: number;
+  /** Time column (row groups are split by it) */
+  time: string;
+  columns: readonly MapColumn[];
+  /** Period a row covers: it's complete (not a forecast) once it has passed */
+  duration: number;
+}
+
+const DATASETS: Record<BulkDataset, DatasetDefinition> = {
+  hourly: { url: hourlyUrl, firstYear: HOURLY_FIRST_YEAR, time: 'time', columns: OBSERVATION_COLUMNS, duration: 0 },
+  daily: { url: dailyUrl, firstYear: DAILY_FIRST_YEAR, time: 'date', columns: DAILY_COLUMNS, duration: DAY }
+};
 
 const STATIONS_URL = 'https://data.meteostat.net/stations.parquet';
 
 /**
  * fetch for the Parquet reader: only accepts partial responses to range requests. A server or
  * CDN that ignores the Range header answers with the whole file (~850 MB for a year of hourly
- * data), which hyparquet would download: cancel it and fail instead (load() retries once).
+ * data, ~70 MB of daily data), which hyparquet would download: cancel it and fail instead (load() retries once).
  */
 const rangeFetch: typeof fetch = async (input, init) => {
   const response = await fetch(input, {
@@ -45,7 +63,7 @@ const rangeFetch: typeof fetch = async (input, init) => {
 /** The current year's file is regenerated regularly: read its metadata again after this time */
 const METADATA_TTL = 15 * 60 * 1000;
 
-interface HourlyFile {
+interface BulkFile {
   url: string;
   byteLength: number;
   /** Last-Modified (ms since epoch), null if unknown */
@@ -55,14 +73,14 @@ interface HourlyFile {
   loaded: number;
 }
 
-const files = new Map<number, Promise<HourlyFile>>();
+/** By URL */
+const files = new Map<string, Promise<BulkFile>>();
 let stations: Promise<StationRow[]> | null = null;
 
 const toMs = (value: unknown): number | null =>
   value instanceof Date ? value.getTime() : typeof value === 'bigint' ? Number(value) : null;
 
-async function openFile(year: number): Promise<HourlyFile> {
-  const url = hourlyUrl(year);
+async function openFile(url: string, timeColumn: string): Promise<BulkFile> {
   // Size and date from the first byte (Content-Range is exposed via CORS): no separate HEAD request
   const probe = await rangeFetch(url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(30_000) });
   await probe.body?.cancel();
@@ -74,11 +92,11 @@ async function openFile(year: number): Promise<HourlyFile> {
   // Time range per row group (one per day). Without it, every row group would have to be read
   // (the whole year): fail instead.
   const groups = metadata.row_groups.map((group, index) => {
-    const column = group.columns.find((chunk) => chunk.meta_data?.path_in_schema.join('.') === 'time');
+    const column = group.columns.find((chunk) => chunk.meta_data?.path_in_schema.join('.') === timeColumn);
     const statistics = column?.meta_data?.statistics;
     const min = toMs(statistics?.min_value);
     const max = toMs(statistics?.max_value);
-    if (!column) throw new Error(`${url}: no time column`);
+    if (!column) throw new Error(`${url}: no ${timeColumn} column`);
     if (min === null || max === null) throw new Error(`${url}: no time range in row group ${index}`);
     return { rows: Number(group.num_rows), min, max };
   });
@@ -92,15 +110,15 @@ async function openFile(year: number): Promise<HourlyFile> {
   };
 }
 
-async function getFile(year: number, fresh: boolean): Promise<HourlyFile> {
-  const cached = files.get(year);
+async function getFile(url: string, timeColumn: string, fresh: boolean): Promise<BulkFile> {
+  const cached = files.get(url);
   if (cached && !fresh) {
     const file = await cached.catch(() => null);
     if (file && Date.now() - file.loaded < METADATA_TTL) return file;
   }
-  const opened = openFile(year);
-  files.set(year, opened);
-  opened.catch(() => files.delete(year));
+  const opened = openFile(url, timeColumn);
+  files.set(url, opened);
+  opened.catch(() => files.delete(url));
   return opened;
 }
 
@@ -118,11 +136,17 @@ function getStations(): Promise<StationRow[]> {
   return stations;
 }
 
-/** Rows of a year's file within [from, to), up to the time the file was generated */
-async function readRows(year: number, from: number, to: number, fresh: boolean): Promise<ObservationRow[]> {
-  let file: HourlyFile;
+/** Rows of a year's file within [from, to) that were complete when the file was generated */
+async function readRows(
+  dataset: DatasetDefinition,
+  year: number,
+  from: number,
+  to: number,
+  fresh: boolean
+): Promise<ObservationRow[]> {
+  let file: BulkFile;
   try {
-    file = await getFile(year, fresh);
+    file = await getFile(dataset.url(year), dataset.time, fresh);
   } catch (error) {
     // No file yet: a new year (a local day can reach into the next UTC year)
     if ((error as { status?: number }).status === 404) return [];
@@ -130,14 +154,14 @@ async function readRows(year: number, from: number, to: number, fresh: boolean):
   }
   const range = rowRange(file.groups, from, to);
   if (!range) return [];
-  // Later rows are model forecasts, not data of the past
+  // Later rows are model forecasts, not data of the past (a date only once it has passed)
   const latest = Math.min(file.modified ?? Infinity, Date.now());
   let data: unknown[][] = [];
   await parquetRead({
     file: await asyncBufferFromUrl({ url: file.url, byteLength: file.byteLength, fetch: rangeFetch }),
     metadata: file.metadata,
     compressors,
-    columns: ['station', 'time', ...OBSERVATION_COLUMNS],
+    columns: ['station', dataset.time, ...dataset.columns],
     rowStart: range[0],
     rowEnd: range[1],
     onComplete: (rows) => {
@@ -147,28 +171,35 @@ async function readRows(year: number, from: number, to: number, fresh: boolean):
   const rows: ObservationRow[] = [];
   for (const [station, time, ...values] of data) {
     const ms = toMs(time) ?? (time as number);
-    // The hourly files have no source column: keep the row layout of observations.parquet
-    if (ms >= from && ms < to && ms <= latest) rows.push([station, ms, null, ...values] as ObservationRow);
+    // The bulk files have no source column: keep the row layout of observations.parquet
+    if (ms >= from && ms < to && ms + dataset.duration <= latest)
+      rows.push([station, ms, null, ...values] as ObservationRow);
   }
   return rows;
 }
 
-async function load(from: number, to: number, locale: string) {
+async function load(name: BulkDataset, from: number, to: number, locale: string) {
+  const dataset = DATASETS[name];
+  if (!dataset) throw new Error(`Unknown dataset: ${name}`);
   const read = async (fresh: boolean) =>
-    (await Promise.all(yearsOf(from, to).map((year) => readRows(year, from, to, fresh)))).flat();
+    (
+      await Promise.all(yearsOf(from, to, dataset.firstYear).map((year) => readRows(dataset, year, from, to, fresh)))
+    ).flat();
   const [rows, stationRows] = await Promise.all([
     // The file may have been regenerated since its metadata was read, or a request failed:
     // retry once with fresh metadata
     read(false).catch(() => read(true)),
     getStations()
   ]);
-  return buildObservations(rows, OBSERVATION_COLUMNS, stationRows, locale);
+  return buildObservations(rows, dataset.columns, stationRows, locale);
 }
 
-self.onmessage = async (event: MessageEvent<{ id: number; from: number; to: number; locale: string }>) => {
-  const { id, from, to, locale } = event.data;
+type Message = { id: number; dataset: BulkDataset; from: number; to: number; locale: string };
+
+self.onmessage = async (event: MessageEvent<Message>) => {
+  const { id, dataset, from, to, locale } = event.data;
   try {
-    const data = await load(from, to, locale ?? 'en');
+    const data = await load(dataset, from, to, locale ?? 'en');
     self.postMessage({ id, ok: true, data }, { transfer: transferables(data) });
   } catch (error) {
     self.postMessage({ id, ok: false, error: String(error) });
