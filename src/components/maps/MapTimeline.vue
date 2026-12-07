@@ -294,7 +294,7 @@ export default defineComponent({
 
   methods: {
     go(index: number) {
-      const clamped = Math.min(Math.max(0, index), this.steps.length - 1);
+      const clamped = Math.max(0, Math.min(index, this.steps.length - 1));
       if (clamped !== this.modelValue) this.$emit('update:modelValue', clamped);
     },
 
