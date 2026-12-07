@@ -62,6 +62,7 @@ import {
   faClock,
   faCalendarDay,
   faCloudBolt,
+  faSun,
   faSliders
 } from '@fortawesome/free-solid-svg-icons';
 import {
@@ -132,6 +133,7 @@ library.add(
   faClock,
   faCalendarDay,
   faCloudBolt,
+  faSun,
   faSliders,
   faPatreon,
   faPaypal,

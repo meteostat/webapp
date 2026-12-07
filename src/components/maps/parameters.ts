@@ -38,12 +38,25 @@ export const OBSERVATION_COLUMNS = [
   'wpgt',
   'pres',
   'cldc',
+  'tsun',
   'coco'
 ] as const;
 export type ObservationColumn = (typeof OBSERVATION_COLUMNS)[number];
 
 /** Parameter columns of the daily bulk files the map reads */
-export const DAILY_COLUMNS = ['temp', 'tmin', 'tmax', 'rhum', 'prcp', 'snwd', 'wspd', 'wpgt', 'pres', 'cldc'] as const;
+export const DAILY_COLUMNS = [
+  'temp',
+  'tmin',
+  'tmax',
+  'rhum',
+  'prcp',
+  'snwd',
+  'wspd',
+  'wpgt',
+  'pres',
+  'cldc',
+  'tsun'
+] as const;
 
 /** Columns of any data set the map reads */
 export type MapColumn = ObservationColumn | (typeof DAILY_COLUMNS)[number];
@@ -68,6 +81,8 @@ export interface MapParameter {
   unit: Record<UnitSystem, string>;
   /** Metric → imperial */
   imperial?: (value: number) => number;
+  /** Stored value → shown value in both unit systems, e.g. minutes → hours (before `imperial`) */
+  display?: (value: number) => number;
   /** Decimal places per unit system */
   digits: Record<UnitSystem, number>;
   /** Show the wind direction (wdir) on single stations */
@@ -77,13 +92,19 @@ export interface MapParameter {
    * show their most common group instead of an average
    */
   categorical?: boolean;
-  /** Different scale per mode, e.g. for daily totals */
-  scales?: Partial<Record<MapMode, Pick<MapParameter, 'min' | 'max' | 'ticks'>>>;
+  /** Different scale per mode, e.g. for daily totals (and their unit, e.g. hours instead of minutes) */
+  scales?: Partial<
+    Record<
+      MapMode,
+      Pick<MapParameter, 'min' | 'max' | 'ticks'> & Partial<Pick<MapParameter, 'unit' | 'digits' | 'display'>>
+    >
+  >;
 }
 
 const humidityScale = buildScale(['#d7a557', '#efe3a1', '#9ccfc0', '#51aed4', '#4d6fb7', '#6a4fa3']);
 const snowScale = buildScale(['#cfe3f2', '#7fb3e0', '#4d6fb7', '#7b52b5', '#9b50ba']);
 const cloudScale = buildScale(['#51aed4', '#9fc9df', '#c9d2dc', '#99a3ae', '#5d6b7e'], 9);
+const sunScale = buildScale(['#f3eccb', '#f7dc6f', '#f7c948', '#f29f1d', '#e07b00']);
 
 const both = (unit: string): Record<UnitSystem, string> => ({ metric: unit, imperial: unit });
 
@@ -214,6 +235,30 @@ export const MAP_PARAMETERS: MapParameter[] = [
     digits: { metric: 0, imperial: 0 }
   },
   {
+    // Minutes of sunshine per hour (observations, hourly data) or day (daily data)
+    id: 'tsun',
+    icon: 'sun',
+    modes: ['observations', 'hourly', 'daily'],
+    min: 0,
+    max: 60,
+    colors: sunScale,
+    zero: '#dee2e6',
+    ticks: [0, 15, 30, 45, 60],
+    unit: both('min'),
+    digits: { metric: 0, imperial: 0 },
+    // Daily sums: shown in hours, the scale spans 0–12 h
+    scales: {
+      daily: {
+        min: 0,
+        max: 720,
+        ticks: [0, 180, 360, 540, 720],
+        unit: both('h'),
+        digits: { metric: 1, imperial: 1 },
+        display: (minutes) => minutes / 60
+      }
+    }
+  },
+  {
     id: 'coco',
     icon: 'cloud-bolt',
     modes: ['observations', 'hourly'],
@@ -275,9 +320,11 @@ export function colorOf(parameter: MapParameter, value: number): string {
   return scale.getColor(parameter.zero && rounded === 0 ? 0 : value) as string;
 }
 
-/** Metric value → value in the given unit system */
-export const convert = (parameter: MapParameter, value: number, units: UnitSystem): number =>
-  units === 'imperial' && parameter.imperial ? parameter.imperial(value) : value;
+/** Stored (metric) value → value as shown in the given unit system */
+export function convert(parameter: MapParameter, value: number, units: UnitSystem): number {
+  const shown = parameter.display ? parameter.display(value) : value;
+  return units === 'imperial' && parameter.imperial ? parameter.imperial(shown) : shown;
+}
 
 /** Metric value → label without unit, e.g. "12" or "0.4" */
 export function formatValue(parameter: MapParameter, value: number, units: UnitSystem, locale?: string): string {

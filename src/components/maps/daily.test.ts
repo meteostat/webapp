@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DAY, dailyDate, dailySteps, firstDailyDate, formatUtcDate, lastDailyDate, monthRange, utcDate } from './daily';
 import { buildObservations, valueAt, type ObservationRow } from './observations';
 import { yearsOf } from './hourly';
-import { findParameter, parametersFor, colorOf } from './parameters';
+import { findParameter, parametersFor, colorOf, convert, formatValue } from './parameters';
 
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`).getTime();
 
@@ -85,8 +85,20 @@ describe('daily parameters', () => {
       'wspd',
       'wpgt',
       'pres',
-      'cldc'
+      'cldc',
+      'tsun'
     ]);
+  });
+
+  it('shows daily sunshine in hours, hourly sunshine in minutes', () => {
+    const hourly = findParameter('tsun', 'hourly')!;
+    const daily = findParameter('tsun', 'daily')!;
+    expect([formatValue(hourly, 45, 'metric'), hourly.unit.metric]).toEqual(['45', 'min']);
+    expect([formatValue(daily, 546, 'imperial'), daily.unit.imperial]).toEqual(['9.1', 'h']);
+    expect(convert(daily, daily.max, 'metric')).toBe(12);
+    // No sunshine: the zero color
+    expect(colorOf(daily, 0)).toBe('#dee2e6');
+    expect(colorOf(daily, 60)).not.toBe(colorOf(hourly, 60));
   });
 
   it('uses a larger precipitation scale for daily totals', () => {
