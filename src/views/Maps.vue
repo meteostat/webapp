@@ -14,6 +14,8 @@
         :marker="marker"
         :cluster-radius="clusterRadius"
         :selected="selected?.id ?? null"
+        :overlays="shownOverlays"
+        :time="overlayTime"
         :cluster-title="
           (count: number, aggregate: string) =>
             t(aggregate === 'mostCommon' ? 'clusterTitleCommon' : 'clusterTitle', { count }, count)
@@ -22,15 +24,19 @@
         :group-name="(id: string) => t(`conditionGroups.${id}`)"
         @select="selected = $event"
         @move="setView"
+        @overlay-time="(id: OverlayId, image: number | null) => (overlayTimes[id] = image)"
       />
 
-      <!-- Display options (station density) and the user's location, under the zoom control -->
+      <!-- Display options (layers, station density) and the user's location, under the zoom control -->
       <div class="maps-tools">
         <MapOptions
           :density="density"
           :levels="densityLevels"
           :labels="optionLabels"
+          :layers="layerOptions"
+          :active="overlays"
           @update:density="settings.mapDensity = $event"
+          @update:active="setOverlays"
         />
         <MapLocate :labels="locateLabels" @locate="showLocation" />
       </div>
@@ -122,6 +128,7 @@
           :info="t('stationCount', { count: points.length.toLocaleString(locale) }, points.length)"
           @previous-range="previousRange"
           @next-range="nextRange"
+          @playing="playing = $event"
         >
           <MapLegend
             :parameter="parameter"
@@ -160,7 +167,7 @@ import StationMap from '~/components/maps/StationMap.vue';
 import MapLegend from '~/components/maps/MapLegend.vue';
 import MapTimeline, { type TimelineLabels } from '~/components/maps/MapTimeline.vue';
 import MapPicker, { type MapPickerOption } from '~/components/maps/MapPicker.vue';
-import MapOptions, { type MapOptionsLabels } from '~/components/maps/MapOptions.vue';
+import MapOptions, { type MapLayerOption, type MapOptionsLabels } from '~/components/maps/MapOptions.vue';
 import MapLocate, { type MapLocateLabels } from '~/components/maps/MapLocate.vue';
 import MapDate, { type MapDateLabels } from '~/components/maps/MapDate.vue';
 import type { BulkLoader } from '~/components/maps/loadBulk';
@@ -204,6 +211,7 @@ import {
   type MapParameter,
   type UnitSystem
 } from '~/components/maps/parameters';
+import { OVERLAY_IDS, overlaysQuery, parseOverlays, type OverlayId } from '~/components/maps/overlays';
 import {
   locationQuery,
   parseMarker,
@@ -222,6 +230,12 @@ const REFRESH_INTERVAL = 10 * 60 * 1000;
  * every 700 ms), but not every position while dragging the slider
  */
 const TIME_DELAY = 250;
+
+/**
+ * While playing, the overlays (satellite images) only follow the timeline once it rests on a step
+ * this long: their images load slower than the steps change
+ */
+const OVERLAY_DELAY = 2000;
 
 const LOADING_KEYS: Record<MapMode, string> = {
   observations: 'loadingData',
@@ -276,6 +290,14 @@ export default defineComponent({
       bulkLoader: null as BulkLoader | null,
       error: false,
       selected: null as MapStation | null,
+      /** Time of the image each enabled overlay shows (null: none for the selected time) */
+      overlayTimes: {} as Partial<Record<OverlayId, number | null>>,
+      /** The timeline is playing */
+      playing: false,
+      /** Time the overlays show: the selected time, but not every step while playing */
+      overlayTime: null as number | null,
+      /** Moves overlayTime to a step that playback rests on (OVERLAY_DELAY) */
+      overlayTimer: undefined as ReturnType<typeof setTimeout> | undefined,
       /** Index of the selected timeline step (the last one: latest observations) */
       step: 0,
       refreshTimer: undefined as ReturnType<typeof setInterval> | undefined,
@@ -403,6 +425,34 @@ export default defineComponent({
       return Number.isInteger(level) && level >= 0 && level < MAP_DENSITIES.length ? level : DEFAULT_DENSITY;
     },
 
+    /** Weather overlays (URL: ?layers=clouds) */
+    overlays(): OverlayId[] {
+      return parseOverlays(this.$route.query);
+    },
+
+    /**
+     * Overlays on the map: not on the daily map (an image shows a moment, not a whole day). The
+     * URL keeps them for the other modes.
+     */
+    shownOverlays(): OverlayId[] {
+      return this.mode === 'daily' ? [] : this.overlays;
+    },
+
+    layerOptions(): MapLayerOption[] {
+      if (this.mode === 'daily') return [];
+      return OVERLAY_IDS.map((id) => {
+        let note = this.t(`layers.${id}Info`);
+        if (this.overlays.includes(id) && id in this.overlayTimes) {
+          const image = this.overlayTimes[id];
+          note =
+            image === null || image === undefined
+              ? this.t('layers.unavailable')
+              : this.t('layers.image', { time: this.formatTime(image) });
+        }
+        return { id, label: this.t(`layers.${id}`), note };
+      });
+    },
+
     densityLevels(): number {
       return MAP_DENSITIES.length;
     },
@@ -414,6 +464,7 @@ export default defineComponent({
     optionLabels(): MapOptionsLabels {
       return {
         options: this.t('options.title'),
+        layers: this.t('options.layers'),
         density: this.t('options.density'),
         fewer: this.t('options.fewer'),
         more: this.t('options.more')
@@ -517,6 +568,27 @@ export default defineComponent({
       this.timeTimer = setTimeout(() => this.writeTime(), TIME_DELAY);
     },
 
+    /** Update overlayTime; while playing, delay updates so overlays only change after OVERLAY_DELAY */
+    time: {
+      handler(time: number | null) {
+        clearTimeout(this.overlayTimer);
+        if (!this.playing) this.overlayTime = time;
+        else this.overlayTimer = setTimeout(() => (this.overlayTime = this.time), OVERLAY_DELAY);
+      },
+      immediate: true
+    },
+
+    /** Stopped: the overlays catch up with the selected time */
+    playing(playing: boolean) {
+      if (playing) return;
+      clearTimeout(this.overlayTimer);
+      this.overlayTime = this.time;
+    },
+
+    shownOverlays(ids: OverlayId[]) {
+      for (const id of OVERLAY_IDS) if (!ids.includes(id)) delete this.overlayTimes[id];
+    },
+
     /**
      * Other hour of the same day or date of the same month in the URL (e.g. the date picker or
      * back/forward in the browser)
@@ -544,6 +616,7 @@ export default defineComponent({
   beforeUnmount() {
     clearInterval(this.refreshTimer);
     clearTimeout(this.timeTimer);
+    clearTimeout(this.overlayTimer);
     this.bulkLoader?.dispose();
   },
 
@@ -694,6 +767,10 @@ export default defineComponent({
     /** The user's location: marker there, regional view around it */
     showLocation(lat: number, lon: number) {
       this.$router.replace({ query: { ...this.$route.query, ...locationQuery(lat, lon, 8) } });
+    },
+
+    setOverlays(ids: OverlayId[]) {
+      this.$router.replace({ query: { ...this.$route.query, layers: overlaysQuery(ids) } });
     },
 
     setParameter(id: string) {
@@ -1184,6 +1261,7 @@ $navbar-height: 61px;
     },
     "options": {
       "title": "Map options",
+      "layers": "Map layers",
       "density": "Station density",
       "fewer": "Fewer",
       "more": "More"
@@ -1191,6 +1269,12 @@ $navbar-height: 61px;
     "locate": {
       "title": "Show my location",
       "failed": "Your location is not available"
+    },
+    "layers": {
+      "clouds": "Satellite clouds",
+      "cloudsInfo": "Worldwide, every 3 hours",
+      "image": "Image from {time}",
+      "unavailable": "Not available for this time"
     }
   },
   "de": {
@@ -1293,6 +1377,7 @@ $navbar-height: 61px;
     },
     "options": {
       "title": "Kartenoptionen",
+      "layers": "Kartenebenen",
       "density": "Stationsdichte",
       "fewer": "Weniger",
       "more": "Mehr"
@@ -1300,6 +1385,12 @@ $navbar-height: 61px;
     "locate": {
       "title": "Meinen Standort anzeigen",
       "failed": "Ihr Standort ist nicht verfügbar"
+    },
+    "layers": {
+      "clouds": "Satellitenbild (Wolken)",
+      "cloudsInfo": "Weltweit, alle 3 Stunden",
+      "image": "Bild von {time}",
+      "unavailable": "Für diesen Zeitpunkt nicht verfügbar"
     }
   },
   "it": {
@@ -1402,6 +1493,7 @@ $navbar-height: 61px;
     },
     "options": {
       "title": "Opzioni mappa",
+      "layers": "Livelli della mappa",
       "density": "Densità delle stazioni",
       "fewer": "Meno",
       "more": "Più"
@@ -1409,6 +1501,12 @@ $navbar-height: 61px;
     "locate": {
       "title": "Mostra la mia posizione",
       "failed": "La tua posizione non è disponibile"
+    },
+    "layers": {
+      "clouds": "Nuvole da satellite",
+      "cloudsInfo": "In tutto il mondo, ogni 3 ore",
+      "image": "Immagine delle {time}",
+      "unavailable": "Non disponibile per questo orario"
     }
   },
   "es": {
@@ -1511,6 +1609,7 @@ $navbar-height: 61px;
     },
     "options": {
       "title": "Opciones del mapa",
+      "layers": "Capas del mapa",
       "density": "Densidad de estaciones",
       "fewer": "Menos",
       "more": "Más"
@@ -1518,6 +1617,12 @@ $navbar-height: 61px;
     "locate": {
       "title": "Mostrar mi ubicación",
       "failed": "Tu ubicación no está disponible"
+    },
+    "layers": {
+      "clouds": "Nubes por satélite",
+      "cloudsInfo": "Todo el mundo, cada 3 horas",
+      "image": "Imagen de {time}",
+      "unavailable": "No disponible para esta hora"
     }
   },
   "nl": {
@@ -1620,6 +1725,7 @@ $navbar-height: 61px;
     },
     "options": {
       "title": "Kaartopties",
+      "layers": "Kaartlagen",
       "density": "Stationsdichtheid",
       "fewer": "Minder",
       "more": "Meer"
@@ -1627,6 +1733,12 @@ $navbar-height: 61px;
     "locate": {
       "title": "Mijn locatie tonen",
       "failed": "Uw locatie is niet beschikbaar"
+    },
+    "layers": {
+      "clouds": "Satellietbeeld (bewolking)",
+      "cloudsInfo": "Wereldwijd, elke 3 uur",
+      "image": "Beeld van {time}",
+      "unavailable": "Niet beschikbaar voor dit tijdstip"
     }
   },
   "fr": {
@@ -1729,6 +1841,7 @@ $navbar-height: 61px;
     },
     "options": {
       "title": "Options de la carte",
+      "layers": "Calques de la carte",
       "density": "Densité des stations",
       "fewer": "Moins",
       "more": "Plus"
@@ -1736,6 +1849,12 @@ $navbar-height: 61px;
     "locate": {
       "title": "Afficher ma position",
       "failed": "Votre position n’est pas disponible"
+    },
+    "layers": {
+      "clouds": "Nuages (satellite)",
+      "cloudsInfo": "Monde entier, toutes les 3 heures",
+      "image": "Image de {time}",
+      "unavailable": "Non disponible pour cette heure"
     }
   },
   "pt": {
@@ -1838,6 +1957,7 @@ $navbar-height: 61px;
     },
     "options": {
       "title": "Opções do mapa",
+      "layers": "Camadas do mapa",
       "density": "Densidade de estações",
       "fewer": "Menos",
       "more": "Mais"
@@ -1845,6 +1965,12 @@ $navbar-height: 61px;
     "locate": {
       "title": "Mostrar a minha localização",
       "failed": "A sua localização não está disponível"
+    },
+    "layers": {
+      "clouds": "Nuvens por satélite",
+      "cloudsInfo": "Mundo inteiro, a cada 3 horas",
+      "image": "Imagem de {time}",
+      "unavailable": "Não disponível para este horário"
     }
   },
   "ru": {
@@ -1947,6 +2073,7 @@ $navbar-height: 61px;
     },
     "options": {
       "title": "Настройки карты",
+      "layers": "Слои карты",
       "density": "Плотность станций",
       "fewer": "Меньше",
       "more": "Больше"
@@ -1954,6 +2081,12 @@ $navbar-height: 61px;
     "locate": {
       "title": "Показать моё местоположение",
       "failed": "Ваше местоположение недоступно"
+    },
+    "layers": {
+      "clouds": "Облака (спутник)",
+      "cloudsInfo": "Весь мир, каждые 3 часа",
+      "image": "Снимок от {time}",
+      "unavailable": "Недоступно для этого времени"
     }
   }
 }

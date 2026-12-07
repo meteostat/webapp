@@ -16,10 +16,27 @@
     </button>
 
     <div v-if="open" :id="panelId" class="map-options-panel" role="dialog" :aria-label="labels.options">
+      <fieldset v-if="layers.length" class="map-options-layers">
+        <legend class="map-options-label">{{ labels.layers }}</legend>
+        <div v-for="layer in layers" :key="layer.id" class="form-check">
+          <input
+            :id="`${panelId}-layer-${layer.id}`"
+            class="form-check-input"
+            type="checkbox"
+            :checked="active.includes(layer.id)"
+            :aria-describedby="layer.note ? `${panelId}-layer-${layer.id}-note` : undefined"
+            @change="toggleLayer(layer.id, ($event.target as HTMLInputElement).checked)"
+          />
+          <label class="form-check-label" :for="`${panelId}-layer-${layer.id}`">{{ layer.label }}</label>
+          <small v-if="layer.note" :id="`${panelId}-layer-${layer.id}-note`" class="map-options-note">
+            {{ layer.note }}
+          </small>
+        </div>
+      </fieldset>
+
       <label :for="`${panelId}-density`" class="map-options-label">{{ labels.density }}</label>
       <input
         :id="`${panelId}-density`"
-        ref="range"
         class="form-range"
         type="range"
         min="0"
@@ -42,14 +59,23 @@ import { defineComponent, type PropType } from 'vue';
 
 export interface MapOptionsLabels {
   options: string;
+  layers: string;
   density: string;
   fewer: string;
   more: string;
 }
 
+/** A map layer that can be switched on and off */
+export interface MapLayerOption {
+  id: string;
+  label: string;
+  /** E.g. the time of the image shown, or its coverage */
+  note?: string;
+}
+
 let instances = 0;
 
-/** Map display options (station density), opened from a button under the zoom control */
+/** Map display options (layers, station density), opened from a button under the zoom control */
 export default defineComponent({
   name: 'MapOptions',
 
@@ -66,10 +92,20 @@ export default defineComponent({
     labels: {
       type: Object as PropType<MapOptionsLabels>,
       required: true
+    },
+    /** Layers that can be switched on and off */
+    layers: {
+      type: Array as PropType<MapLayerOption[]>,
+      default: () => []
+    },
+    /** IDs of the layers that are on */
+    active: {
+      type: Array as PropType<string[]>,
+      default: () => []
     }
   },
 
-  emits: ['update:density'],
+  emits: ['update:density', 'update:active'],
 
   data() {
     return {
@@ -96,7 +132,18 @@ export default defineComponent({
       }
       this.open = true;
       document.addEventListener('pointerdown', this.onOutside);
-      this.$nextTick(() => (this.$refs.range as HTMLElement | undefined)?.focus());
+      this.$nextTick(() =>
+        (this.$refs.root as HTMLElement).querySelector<HTMLElement>('.map-options-panel input')?.focus()
+      );
+    },
+
+    toggleLayer(id: string, on: boolean) {
+      const active = on ? [...this.active, id] : this.active.filter((item) => item !== id);
+      // In the order of the layers
+      this.$emit(
+        'update:active',
+        this.layers.map((layer) => layer.id).filter((item) => active.includes(item))
+      );
     },
 
     close(restoreFocus = false) {
@@ -163,6 +210,25 @@ export default defineComponent({
   color: var(--ms-ink);
   font-size: 0.85rem;
   font-weight: 600;
+}
+
+.map-options-layers {
+  margin: 0 0 0.7rem;
+  padding: 0 0 0.6rem;
+  border: 0;
+  border-bottom: 1px solid var(--ms-border);
+
+  .form-check {
+    margin-bottom: 0.2rem;
+    font-size: 0.85rem;
+  }
+}
+
+.map-options-note {
+  display: block;
+  color: var(--ms-subtle);
+  font-size: 0.7rem;
+  line-height: 1.3;
 }
 
 .map-options-scale {
