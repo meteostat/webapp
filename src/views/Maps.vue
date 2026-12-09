@@ -4,8 +4,9 @@
       {{ t('title') }}
     </h1>
 
-    <div class="maps-stage">
+    <div ref="stage" class="maps-stage">
       <StationMap
+        ref="map"
         :points="points"
         :parameter="parameter"
         :units="units"
@@ -39,6 +40,8 @@
           @update:active="setOverlays"
         />
         <MapLocate :labels="locateLabels" @locate="showLocation" />
+        <MapDownload :labels="downloadLabels" :capture="snapshot" :filename="downloadName" />
+        <MapFullscreen :labels="fullscreenLabels" :target="() => $refs.stage as HTMLElement" @change="onFullscreen" />
       </div>
 
       <!-- Selected station -->
@@ -176,6 +179,8 @@ import MapTimeline, { type TimelineLabels } from '~/components/maps/MapTimeline.
 import MapPicker, { type MapPickerOption } from '~/components/maps/MapPicker.vue';
 import MapOptions, { type MapLayerOption, type MapOptionsLabels } from '~/components/maps/MapOptions.vue';
 import MapLocate, { type MapLocateLabels } from '~/components/maps/MapLocate.vue';
+import MapDownload, { type MapDownloadLabels } from '~/components/maps/MapDownload.vue';
+import MapFullscreen, { type MapFullscreenLabels } from '~/components/maps/MapFullscreen.vue';
 import MapDate, { type MapDateLabels } from '~/components/maps/MapDate.vue';
 import type { BulkLoader } from '~/components/maps/loadBulk';
 import {
@@ -270,6 +275,8 @@ export default defineComponent({
     MapPicker,
     MapOptions,
     MapLocate,
+    MapFullscreen,
+    MapDownload,
     MapDate,
     LoadError
   },
@@ -484,6 +491,22 @@ export default defineComponent({
       return { locate: this.t('locate.title'), failed: this.t('locate.failed') };
     },
 
+    downloadLabels(): MapDownloadLabels {
+      return { download: this.t('download.title'), failed: this.t('download.failed') };
+    },
+
+    /** File name of a map image: parameter and time (UTC), e.g. meteostat-temp-2026-12-09-1400 */
+    downloadName(): string {
+      // 2026-12-09T14:00 → 2026-12-09-1400
+      const stamp =
+        this.time === null ? null : new Date(this.time).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+      return ['meteostat', this.parameter.id, stamp].filter(Boolean).join('-');
+    },
+
+    fullscreenLabels(): MapFullscreenLabels {
+      return { enter: this.t('fullscreen.enter'), exit: this.t('fullscreen.exit') };
+    },
+
     units(): UnitSystem {
       return this.settings.imperial ? 'imperial' : 'metric';
     },
@@ -637,6 +660,17 @@ export default defineComponent({
   },
 
   methods: {
+    /** Image of the map (without the controls and panels around it) */
+    snapshot(): Promise<Blob> {
+      const map = this.$refs.map as InstanceType<typeof StationMap> | undefined;
+      return map ? map.snapshot() : Promise.reject(new Error('The map is not ready'));
+    },
+
+    /** Leaflet only tracks window resizes: let it know the stage changed its size */
+    onFullscreen() {
+      this.$nextTick(() => (this.$refs.map as InstanceType<typeof StationMap> | undefined)?.invalidateSize());
+    },
+
     /**
      * Load the observations
      * @param background Keep showing the current data while refreshing, ignore failures
@@ -821,6 +855,11 @@ $navbar-height: 61px;
   min-height: 420px;
   // Leaflet panes use z-index up to 1000: keep them below the overlays and the navbar dropdowns
   isolation: isolate;
+
+  &:fullscreen {
+    height: 100%;
+    min-height: 0;
+  }
 }
 
 .maps-station,
@@ -1290,6 +1329,14 @@ $navbar-height: 61px;
       "fewer": "Fewer",
       "more": "More"
     },
+    "download": {
+      "title": "Download map as image",
+      "failed": "The map image could not be created"
+    },
+    "fullscreen": {
+      "enter": "Show fullscreen",
+      "exit": "Exit fullscreen"
+    },
     "locate": {
       "title": "Show my location",
       "failed": "Your location is not available"
@@ -1412,6 +1459,14 @@ $navbar-height: 61px;
       "density": "Stationsdichte",
       "fewer": "Weniger",
       "more": "Mehr"
+    },
+    "download": {
+      "title": "Karte als Bild herunterladen",
+      "failed": "Das Kartenbild konnte nicht erstellt werden"
+    },
+    "fullscreen": {
+      "enter": "Vollbild anzeigen",
+      "exit": "Vollbild beenden"
     },
     "locate": {
       "title": "Meinen Standort anzeigen",
@@ -1536,6 +1591,14 @@ $navbar-height: 61px;
       "fewer": "Meno",
       "more": "Più"
     },
+    "download": {
+      "title": "Scarica la mappa come immagine",
+      "failed": "Impossibile creare l’immagine della mappa"
+    },
+    "fullscreen": {
+      "enter": "Schermo intero",
+      "exit": "Esci da schermo intero"
+    },
     "locate": {
       "title": "Mostra la mia posizione",
       "failed": "La tua posizione non è disponibile"
@@ -1658,6 +1721,14 @@ $navbar-height: 61px;
       "density": "Densidad de estaciones",
       "fewer": "Menos",
       "more": "Más"
+    },
+    "download": {
+      "title": "Descargar el mapa como imagen",
+      "failed": "No se pudo crear la imagen del mapa"
+    },
+    "fullscreen": {
+      "enter": "Pantalla completa",
+      "exit": "Salir de pantalla completa"
     },
     "locate": {
       "title": "Mostrar mi ubicación",
@@ -1782,6 +1853,14 @@ $navbar-height: 61px;
       "fewer": "Minder",
       "more": "Meer"
     },
+    "download": {
+      "title": "Kaart als afbeelding downloaden",
+      "failed": "De kaartafbeelding kon niet worden gemaakt"
+    },
+    "fullscreen": {
+      "enter": "Volledig scherm",
+      "exit": "Volledig scherm afsluiten"
+    },
     "locate": {
       "title": "Mijn locatie tonen",
       "failed": "Uw locatie is niet beschikbaar"
@@ -1904,6 +1983,14 @@ $navbar-height: 61px;
       "density": "Densité des stations",
       "fewer": "Moins",
       "more": "Plus"
+    },
+    "download": {
+      "title": "Télécharger la carte en image",
+      "failed": "L’image de la carte n’a pas pu être créée"
+    },
+    "fullscreen": {
+      "enter": "Plein écran",
+      "exit": "Quitter le plein écran"
     },
     "locate": {
       "title": "Afficher ma position",
@@ -2028,6 +2115,14 @@ $navbar-height: 61px;
       "fewer": "Menos",
       "more": "Mais"
     },
+    "download": {
+      "title": "Transferir o mapa como imagem",
+      "failed": "Não foi possível criar a imagem do mapa"
+    },
+    "fullscreen": {
+      "enter": "Ecrã inteiro",
+      "exit": "Sair do ecrã inteiro"
+    },
     "locate": {
       "title": "Mostrar a minha localização",
       "failed": "A sua localização não está disponível"
@@ -2150,6 +2245,14 @@ $navbar-height: 61px;
       "density": "Плотность станций",
       "fewer": "Меньше",
       "more": "Больше"
+    },
+    "download": {
+      "title": "Скачать карту как изображение",
+      "failed": "Не удалось создать изображение карты"
+    },
+    "fullscreen": {
+      "enter": "Полноэкранный режим",
+      "exit": "Выйти из полноэкранного режима"
     },
     "locate": {
       "title": "Показать моё местоположение",
