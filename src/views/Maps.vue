@@ -4,8 +4,9 @@
       {{ t('title') }}
     </h1>
 
-    <div class="maps-stage">
+    <div ref="stage" class="maps-stage">
       <StationMap
+        ref="map"
         :points="points"
         :parameter="parameter"
         :units="units"
@@ -39,6 +40,8 @@
           @update:active="setOverlays"
         />
         <MapLocate :labels="locateLabels" @locate="showLocation" />
+        <MapDownload :labels="downloadLabels" :capture="snapshot" :filename="downloadName" />
+        <MapFullscreen :labels="fullscreenLabels" :target="() => $refs.stage as HTMLElement" @change="onFullscreen" />
       </div>
 
       <!-- Selected station -->
@@ -78,14 +81,18 @@
         <footer class="maps-station-foot">
           <span v-if="selectedTime && loaded?.mode === 'observations'">
             {{ t('observed', { time: formatTime(selectedTime) }) }}
-            <template v-if="stationSources.length">
-              · {{ t('source', { sources: stationSources.join(', ') }, stationSources.length) }}
-            </template>
           </span>
           <router-link :to="$lp(`/station/${selected.id}`)" class="maps-station-link">
             {{ t('viewStation') }}
             <icon :icon="['fas', 'arrow-right']" />
           </router-link>
+          <!-- Own line: a long list of sources takes the panel's full width -->
+          <span
+            v-if="selectedTime && loaded?.mode === 'observations' && stationSources.length"
+            class="maps-station-source"
+          >
+            {{ t('source', { sources: stationSources.join(', ') }, stationSources.length) }}
+          </span>
         </footer>
       </section>
 
@@ -172,6 +179,8 @@ import MapTimeline, { type TimelineLabels } from '~/components/maps/MapTimeline.
 import MapPicker, { type MapPickerOption } from '~/components/maps/MapPicker.vue';
 import MapOptions, { type MapLayerOption, type MapOptionsLabels } from '~/components/maps/MapOptions.vue';
 import MapLocate, { type MapLocateLabels } from '~/components/maps/MapLocate.vue';
+import MapDownload, { type MapDownloadLabels } from '~/components/maps/MapDownload.vue';
+import MapFullscreen, { type MapFullscreenLabels } from '~/components/maps/MapFullscreen.vue';
 import MapDate, { type MapDateLabels } from '~/components/maps/MapDate.vue';
 import type { BulkLoader } from '~/components/maps/loadBulk';
 import {
@@ -216,7 +225,7 @@ import {
   type MapParameter,
   type UnitSystem
 } from '~/components/maps/parameters';
-import { OVERLAY_IDS, overlaysQuery, parseOverlays, type OverlayId } from '~/components/maps/overlays';
+import { MAP_OVERLAYS, OVERLAY_IDS, overlaysQuery, parseOverlays, type OverlayId } from '~/components/maps/overlays';
 import {
   locationQuery,
   parseMarker,
@@ -266,6 +275,8 @@ export default defineComponent({
     MapPicker,
     MapOptions,
     MapLocate,
+    MapFullscreen,
+    MapDownload,
     MapDate,
     LoadError
   },
@@ -430,7 +441,7 @@ export default defineComponent({
       return Number.isInteger(level) && level >= 0 && level < MAP_DENSITIES.length ? level : DEFAULT_DENSITY;
     },
 
-    /** Weather overlays (URL: ?layers=clouds) */
+    /** Weather overlays (URL: ?layers=clouds,radar) */
     overlays(): OverlayId[] {
       return parseOverlays(this.$route.query);
     },
@@ -445,14 +456,14 @@ export default defineComponent({
 
     layerOptions(): MapLayerOption[] {
       if (this.mode === 'daily') return [];
-      return OVERLAY_IDS.map((id) => {
+      return MAP_OVERLAYS.map(({ id, source }) => {
         let note = this.t(`layers.${id}Info`);
         if (this.overlays.includes(id) && id in this.overlayTimes) {
           const image = this.overlayTimes[id];
           note =
             image === null || image === undefined
               ? this.t('layers.unavailable')
-              : this.t('layers.image', { time: this.formatTime(image) });
+              : this.t(source.kind === 'strikes' ? 'layers.strikes' : 'layers.image', { time: this.formatTime(image) });
         }
         return { id, label: this.t(`layers.${id}`), note };
       });
@@ -478,6 +489,22 @@ export default defineComponent({
 
     locateLabels(): MapLocateLabels {
       return { locate: this.t('locate.title'), failed: this.t('locate.failed') };
+    },
+
+    downloadLabels(): MapDownloadLabels {
+      return { download: this.t('download.title'), failed: this.t('download.failed') };
+    },
+
+    /** File name of a map image: parameter and time (UTC), e.g. meteostat-temp-2026-12-09-1400 */
+    downloadName(): string {
+      // 2026-12-09T14:00 → 2026-12-09-1400
+      const stamp =
+        this.time === null ? null : new Date(this.time).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+      return ['meteostat', this.parameter.id, stamp].filter(Boolean).join('-');
+    },
+
+    fullscreenLabels(): MapFullscreenLabels {
+      return { enter: this.t('fullscreen.enter'), exit: this.t('fullscreen.exit') };
     },
 
     units(): UnitSystem {
@@ -633,6 +660,17 @@ export default defineComponent({
   },
 
   methods: {
+    /** Image of the map (without the controls and panels around it) */
+    snapshot(): Promise<Blob> {
+      const map = this.$refs.map as InstanceType<typeof StationMap> | undefined;
+      return map ? map.snapshot() : Promise.reject(new Error('The map is not ready'));
+    },
+
+    /** Leaflet only tracks window resizes: let it know the stage changed its size */
+    onFullscreen() {
+      this.$nextTick(() => (this.$refs.map as InstanceType<typeof StationMap> | undefined)?.invalidateSize());
+    },
+
     /**
      * Load the observations
      * @param background Keep showing the current data while refreshing, ignore failures
@@ -817,6 +855,11 @@ $navbar-height: 61px;
   min-height: 420px;
   // Leaflet panes use z-index up to 1000: keep them below the overlays and the navbar dropdowns
   isolation: isolate;
+
+  &:fullscreen {
+    height: 100%;
+    min-height: 0;
+  }
 }
 
 .maps-station,
@@ -1115,15 +1158,21 @@ $navbar-height: 61px;
 }
 
 .maps-station-foot {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.15rem 0.5rem;
   color: var(--ms-subtle);
   font-size: 0.75rem;
 }
 
+.maps-station-source {
+  grid-column: 1 / -1;
+}
+
 .maps-station-link {
+  /* Right, also without the observation time */
+  grid-column: 2;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -1280,6 +1329,14 @@ $navbar-height: 61px;
       "fewer": "Fewer",
       "more": "More"
     },
+    "download": {
+      "title": "Download map as image",
+      "failed": "The map image could not be created"
+    },
+    "fullscreen": {
+      "enter": "Show fullscreen",
+      "exit": "Exit fullscreen"
+    },
     "locate": {
       "title": "Show my location",
       "failed": "Your location is not available"
@@ -1287,7 +1344,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Satellite clouds",
       "cloudsInfo": "Worldwide, every 3 hours",
+      "radar": "Precipitation radar",
+      "radarInfo": "Worldwide, every 10 minutes, last 2 hours",
+      "lightning": "Lightning",
+      "lightningInfo": "Worldwide (satellites), last 30 minutes",
       "image": "Image from {time}",
+      "strikes": "Strikes until {time}",
       "unavailable": "Not available for this time"
     }
   },
@@ -1398,6 +1460,14 @@ $navbar-height: 61px;
       "fewer": "Weniger",
       "more": "Mehr"
     },
+    "download": {
+      "title": "Karte als Bild herunterladen",
+      "failed": "Das Kartenbild konnte nicht erstellt werden"
+    },
+    "fullscreen": {
+      "enter": "Vollbild anzeigen",
+      "exit": "Vollbild beenden"
+    },
     "locate": {
       "title": "Meinen Standort anzeigen",
       "failed": "Ihr Standort ist nicht verfügbar"
@@ -1405,7 +1475,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Satellitenbild (Wolken)",
       "cloudsInfo": "Weltweit, alle 3 Stunden",
+      "radar": "Niederschlagsradar",
+      "radarInfo": "Weltweit, alle 10 Minuten, letzte 2 Stunden",
+      "lightning": "Blitze",
+      "lightningInfo": "Weltweit (Satelliten), letzte 30 Minuten",
       "image": "Bild von {time}",
+      "strikes": "Blitze bis {time}",
       "unavailable": "Für diesen Zeitpunkt nicht verfügbar"
     }
   },
@@ -1516,6 +1591,14 @@ $navbar-height: 61px;
       "fewer": "Meno",
       "more": "Più"
     },
+    "download": {
+      "title": "Scarica la mappa come immagine",
+      "failed": "Impossibile creare l’immagine della mappa"
+    },
+    "fullscreen": {
+      "enter": "Schermo intero",
+      "exit": "Esci da schermo intero"
+    },
     "locate": {
       "title": "Mostra la mia posizione",
       "failed": "La tua posizione non è disponibile"
@@ -1523,7 +1606,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Nuvole da satellite",
       "cloudsInfo": "In tutto il mondo, ogni 3 ore",
+      "radar": "Radar delle precipitazioni",
+      "radarInfo": "In tutto il mondo, ogni 10 minuti, ultime 2 ore",
+      "lightning": "Fulmini",
+      "lightningInfo": "In tutto il mondo (satelliti), ultimi 30 minuti",
       "image": "Immagine delle {time}",
+      "strikes": "Fulmini fino alle {time}",
       "unavailable": "Non disponibile per questo orario"
     }
   },
@@ -1634,6 +1722,14 @@ $navbar-height: 61px;
       "fewer": "Menos",
       "more": "Más"
     },
+    "download": {
+      "title": "Descargar el mapa como imagen",
+      "failed": "No se pudo crear la imagen del mapa"
+    },
+    "fullscreen": {
+      "enter": "Pantalla completa",
+      "exit": "Salir de pantalla completa"
+    },
     "locate": {
       "title": "Mostrar mi ubicación",
       "failed": "Tu ubicación no está disponible"
@@ -1641,7 +1737,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Nubes por satélite",
       "cloudsInfo": "Todo el mundo, cada 3 horas",
+      "radar": "Radar de precipitación",
+      "radarInfo": "Todo el mundo, cada 10 minutos, últimas 2 horas",
+      "lightning": "Rayos",
+      "lightningInfo": "Todo el mundo (satélites), últimos 30 minutos",
       "image": "Imagen de {time}",
+      "strikes": "Rayos hasta las {time}",
       "unavailable": "No disponible para esta hora"
     }
   },
@@ -1752,6 +1853,14 @@ $navbar-height: 61px;
       "fewer": "Minder",
       "more": "Meer"
     },
+    "download": {
+      "title": "Kaart als afbeelding downloaden",
+      "failed": "De kaartafbeelding kon niet worden gemaakt"
+    },
+    "fullscreen": {
+      "enter": "Volledig scherm",
+      "exit": "Volledig scherm afsluiten"
+    },
     "locate": {
       "title": "Mijn locatie tonen",
       "failed": "Uw locatie is niet beschikbaar"
@@ -1759,7 +1868,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Satellietbeeld (bewolking)",
       "cloudsInfo": "Wereldwijd, elke 3 uur",
+      "radar": "Neerslagradar",
+      "radarInfo": "Wereldwijd, elke 10 minuten, laatste 2 uur",
+      "lightning": "Bliksem",
+      "lightningInfo": "Wereldwijd (satellieten), laatste 30 minuten",
       "image": "Beeld van {time}",
+      "strikes": "Inslagen tot {time}",
       "unavailable": "Niet beschikbaar voor dit tijdstip"
     }
   },
@@ -1870,6 +1984,14 @@ $navbar-height: 61px;
       "fewer": "Moins",
       "more": "Plus"
     },
+    "download": {
+      "title": "Télécharger la carte en image",
+      "failed": "L’image de la carte n’a pas pu être créée"
+    },
+    "fullscreen": {
+      "enter": "Plein écran",
+      "exit": "Quitter le plein écran"
+    },
     "locate": {
       "title": "Afficher ma position",
       "failed": "Votre position n’est pas disponible"
@@ -1877,7 +1999,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Nuages (satellite)",
       "cloudsInfo": "Monde entier, toutes les 3 heures",
+      "radar": "Radar des précipitations",
+      "radarInfo": "Monde entier, toutes les 10 minutes, 2 dernières heures",
+      "lightning": "Foudre",
+      "lightningInfo": "Monde entier (satellites), 30 dernières minutes",
       "image": "Image de {time}",
+      "strikes": "Impacts jusqu’à {time}",
       "unavailable": "Non disponible pour cette heure"
     }
   },
@@ -1988,6 +2115,14 @@ $navbar-height: 61px;
       "fewer": "Menos",
       "more": "Mais"
     },
+    "download": {
+      "title": "Transferir o mapa como imagem",
+      "failed": "Não foi possível criar a imagem do mapa"
+    },
+    "fullscreen": {
+      "enter": "Ecrã inteiro",
+      "exit": "Sair do ecrã inteiro"
+    },
     "locate": {
       "title": "Mostrar a minha localização",
       "failed": "A sua localização não está disponível"
@@ -1995,7 +2130,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Nuvens por satélite",
       "cloudsInfo": "Mundo inteiro, a cada 3 horas",
+      "radar": "Radar de precipitação",
+      "radarInfo": "Mundo inteiro, a cada 10 minutos, últimas 2 horas",
+      "lightning": "Raios",
+      "lightningInfo": "Mundo inteiro (satélites), últimos 30 minutos",
       "image": "Imagem de {time}",
+      "strikes": "Raios até {time}",
       "unavailable": "Não disponível para este horário"
     }
   },
@@ -2106,6 +2246,14 @@ $navbar-height: 61px;
       "fewer": "Меньше",
       "more": "Больше"
     },
+    "download": {
+      "title": "Скачать карту как изображение",
+      "failed": "Не удалось создать изображение карты"
+    },
+    "fullscreen": {
+      "enter": "Полноэкранный режим",
+      "exit": "Выйти из полноэкранного режима"
+    },
     "locate": {
       "title": "Показать моё местоположение",
       "failed": "Ваше местоположение недоступно"
@@ -2113,7 +2261,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Облака (спутник)",
       "cloudsInfo": "Весь мир, каждые 3 часа",
+      "radar": "Осадки (радар)",
+      "radarInfo": "Весь мир, каждые 10 минут, последние 2 часа",
+      "lightning": "Молнии",
+      "lightningInfo": "Весь мир (спутники), последние 30 минут",
       "image": "Снимок от {time}",
+      "strikes": "Молнии до {time}",
       "unavailable": "Недоступно для этого времени"
     }
   }

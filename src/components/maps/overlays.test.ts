@@ -5,7 +5,11 @@ import {
   overlayTime,
   overlaysQuery,
   parseOverlays,
+  parseFrames,
+  parseStrikes,
   parseTimeRange,
+  scheduledRange,
+  strikesUrl,
   wmsTime
 } from './overlays';
 
@@ -27,6 +31,44 @@ describe('parseTimeRange', () => {
   it('returns null without a time dimension', () => {
     expect(parseTimeRange('<Layer><Name>x</Name></Layer>')).toBeNull();
     expect(parseTimeRange('<Dimension name="time">garbage</Dimension>')).toBeNull();
+  });
+});
+
+describe('parseFrames', () => {
+  it('reads the past radar frames', () => {
+    const json = JSON.stringify({
+      host: 'https://api.librewxr.net',
+      radar: {
+        past: [
+          { time: 1796718000, path: '/v2/radar/1796718000' },
+          { time: 1796724600, path: '/v2/radar/1796724600' }
+        ],
+        nowcast: [{ time: 1796725200, path: '/v2/radar/1796725200' }]
+      }
+    });
+    expect(parseFrames(json)).toEqual({ start: 1796718000 * 1000, end: 1796724600 * 1000 });
+  });
+
+  it('returns null without frames', () => {
+    expect(parseFrames('{"radar":{"past":[]}}')).toBeNull();
+    expect(parseFrames('<html>')).toBeNull();
+  });
+});
+
+describe('radar', () => {
+  it('has tiles of each frame', () => {
+    const { source } = findOverlay('radar');
+    expect(source.kind === 'tiles' && source.url(1796724600 * 1000)).toBe(
+      'https://api.librewxr.net/v2/radar/1796724600/256/{z}/{x}/{y}/2/1_1.png'
+    );
+  });
+
+  it('shows the frame closest to a time, within the last 2 hours', () => {
+    const radar = findOverlay('radar');
+    const range = { start: at('2026-12-08T08:00:00Z'), end: at('2026-12-08T09:50:00Z') };
+    expect(overlayTime(radar, range, at('2026-12-08T10:04:00Z'))).toBe(at('2026-12-08T09:50:00Z'));
+    expect(overlayTime(radar, range, at('2026-12-08T09:00:00Z'))).toBe(at('2026-12-08T09:00:00Z'));
+    expect(overlayTime(radar, range, at('2026-12-08T06:00:00Z'))).toBeNull();
   });
 });
 
@@ -52,13 +94,14 @@ describe('overlayTime', () => {
 
 describe('overlays in the URL', () => {
   it('parses known overlays', () => {
-    expect(parseOverlays({ layers: 'radar,clouds,foo' })).toEqual(['clouds']);
+    expect(parseOverlays({ layers: 'radar,clouds,foo' })).toEqual(['clouds', 'radar']);
     expect(parseOverlays({ layers: ['clouds'] })).toEqual(['clouds']);
-    expect(parseOverlays({ layers: 'radar' })).toEqual([]);
+    expect(parseOverlays({ layers: 'foo' })).toEqual([]);
     expect(parseOverlays({})).toEqual([]);
   });
 
   it('writes them', () => {
+    expect(overlaysQuery(['lightning', 'clouds'])).toBe('clouds,lightning');
     expect(overlaysQuery(['clouds'])).toBe('clouds');
     expect(overlaysQuery([])).toBeUndefined();
   });
@@ -89,5 +132,63 @@ describe('cloudPixels', () => {
     expect(data[15]).toBe(0);
     // Denser clouds are darker
     expect(data[8]).toBeLessThan(data[4]);
+  });
+});
+
+describe('scheduledRange', () => {
+  const MINUTE = 60 * 1000;
+
+  it('ends at the latest step that is at least the delay old', () => {
+    const range = scheduledRange(5 * MINUTE, 6 * MINUTE, 60 * MINUTE, at('2026-12-08T09:14:13Z'));
+    expect(range).toEqual({ start: at('2026-12-08T08:05:00Z'), end: at('2026-12-08T09:05:00Z') });
+    expect(scheduledRange(5 * MINUTE, 6 * MINUTE, 0, at('2026-12-08T09:16:00Z')).end).toBe(at('2026-12-08T09:10:00Z'));
+  });
+
+  it('shows the lightning strikes of the last 2 hours', () => {
+    const lightning = findOverlay('lightning');
+    const range = scheduledRange(lightning.step, 0, 2 * 60 * MINUTE, at('2026-12-08T09:14:13Z'));
+    // Live: up to the current minute
+    expect(overlayTime(lightning, range, at('2026-12-08T09:14:13Z'))).toBe(at('2026-12-08T09:14:00Z'));
+    expect(overlayTime(lightning, range, at('2026-12-08T08:00:00Z'))).toBe(at('2026-12-08T08:00:00Z'));
+    expect(overlayTime(lightning, range, at('2026-12-08T06:00:00Z'))).toBeNull();
+  });
+});
+
+describe('strikes', () => {
+  it('requests the area and the minutes back to the start of the window', () => {
+    const url = strikesUrl(
+      'https://api.librewxr.net/v2/lightning',
+      [5, 47.123, 15, 55],
+      at('2026-12-08T09:00:00Z'),
+      at('2026-12-08T09:44:10Z')
+    );
+    expect(url).toBe('https://api.librewxr.net/v2/lightning?bbox=5.00,47.12,15.00,55.00&minutes=45');
+    // At most the 2 hours LibreWXR keeps
+    expect(strikesUrl('x', [0, 0, 1, 1], at('2026-12-08T00:00:00Z'), at('2026-12-08T09:00:00Z'))).toBe(
+      'x?bbox=0.00,0.00,1.00,1.00&minutes=120'
+    );
+  });
+
+  it('reads the strikes of the window', () => {
+    const strike = (utc: string, lon: number, lat: number) => ({
+      type: 'Feature',
+      properties: { utc, energy: 1e-13, satellite: 'meteosat12' },
+      geometry: { type: 'Point', coordinates: [lon, lat] }
+    });
+    const json = {
+      type: 'FeatureCollection',
+      features: [
+        strike('2026-12-08T09:29:59+00:00', 10, 50),
+        strike('2026-12-08T09:30:00+00:00', 11, 51),
+        strike('2026-12-08T09:00:00+00:00', 12, 52),
+        strike('2026-12-08T09:31:00+00:00', 13, 53),
+        { type: 'Feature', properties: {}, geometry: null }
+      ]
+    };
+    expect(parseStrikes(json, at('2026-12-08T09:00:00Z'), at('2026-12-08T09:30:00Z'))).toEqual([
+      { lat: 50, lon: 10, time: at('2026-12-08T09:29:59Z') },
+      { lat: 51, lon: 11, time: at('2026-12-08T09:30:00Z') }
+    ]);
+    expect(parseStrikes(null, 0, 1)).toEqual([]);
   });
 });
