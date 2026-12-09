@@ -78,14 +78,18 @@
         <footer class="maps-station-foot">
           <span v-if="selectedTime && loaded?.mode === 'observations'">
             {{ t('observed', { time: formatTime(selectedTime) }) }}
-            <template v-if="stationSources.length">
-              · {{ t('source', { sources: stationSources.join(', ') }, stationSources.length) }}
-            </template>
           </span>
           <router-link :to="$lp(`/station/${selected.id}`)" class="maps-station-link">
             {{ t('viewStation') }}
             <icon :icon="['fas', 'arrow-right']" />
           </router-link>
+          <!-- Own line: a long list of sources takes the panel's full width -->
+          <span
+            v-if="selectedTime && loaded?.mode === 'observations' && stationSources.length"
+            class="maps-station-source"
+          >
+            {{ t('source', { sources: stationSources.join(', ') }, stationSources.length) }}
+          </span>
         </footer>
       </section>
 
@@ -216,7 +220,7 @@ import {
   type MapParameter,
   type UnitSystem
 } from '~/components/maps/parameters';
-import { OVERLAY_IDS, overlaysQuery, parseOverlays, type OverlayId } from '~/components/maps/overlays';
+import { MAP_OVERLAYS, OVERLAY_IDS, overlaysQuery, parseOverlays, type OverlayId } from '~/components/maps/overlays';
 import {
   locationQuery,
   parseMarker,
@@ -430,7 +434,7 @@ export default defineComponent({
       return Number.isInteger(level) && level >= 0 && level < MAP_DENSITIES.length ? level : DEFAULT_DENSITY;
     },
 
-    /** Weather overlays (URL: ?layers=clouds) */
+    /** Weather overlays (URL: ?layers=clouds,radar) */
     overlays(): OverlayId[] {
       return parseOverlays(this.$route.query);
     },
@@ -445,14 +449,14 @@ export default defineComponent({
 
     layerOptions(): MapLayerOption[] {
       if (this.mode === 'daily') return [];
-      return OVERLAY_IDS.map((id) => {
+      return MAP_OVERLAYS.map(({ id, source }) => {
         let note = this.t(`layers.${id}Info`);
         if (this.overlays.includes(id) && id in this.overlayTimes) {
           const image = this.overlayTimes[id];
           note =
             image === null || image === undefined
               ? this.t('layers.unavailable')
-              : this.t('layers.image', { time: this.formatTime(image) });
+              : this.t(source.kind === 'strikes' ? 'layers.strikes' : 'layers.image', { time: this.formatTime(image) });
         }
         return { id, label: this.t(`layers.${id}`), note };
       });
@@ -1115,15 +1119,21 @@ $navbar-height: 61px;
 }
 
 .maps-station-foot {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.15rem 0.5rem;
   color: var(--ms-subtle);
   font-size: 0.75rem;
 }
 
+.maps-station-source {
+  grid-column: 1 / -1;
+}
+
 .maps-station-link {
+  /* Right, also without the observation time */
+  grid-column: 2;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -1287,7 +1297,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Satellite clouds",
       "cloudsInfo": "Worldwide, every 3 hours",
+      "radar": "Precipitation radar",
+      "radarInfo": "Worldwide, every 10 minutes, last 2 hours",
+      "lightning": "Lightning",
+      "lightningInfo": "Worldwide (satellites), last 30 minutes",
       "image": "Image from {time}",
+      "strikes": "Strikes until {time}",
       "unavailable": "Not available for this time"
     }
   },
@@ -1405,7 +1420,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Satellitenbild (Wolken)",
       "cloudsInfo": "Weltweit, alle 3 Stunden",
+      "radar": "Niederschlagsradar",
+      "radarInfo": "Weltweit, alle 10 Minuten, letzte 2 Stunden",
+      "lightning": "Blitze",
+      "lightningInfo": "Weltweit (Satelliten), letzte 30 Minuten",
       "image": "Bild von {time}",
+      "strikes": "Blitze bis {time}",
       "unavailable": "Für diesen Zeitpunkt nicht verfügbar"
     }
   },
@@ -1523,7 +1543,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Nuvole da satellite",
       "cloudsInfo": "In tutto il mondo, ogni 3 ore",
+      "radar": "Radar delle precipitazioni",
+      "radarInfo": "In tutto il mondo, ogni 10 minuti, ultime 2 ore",
+      "lightning": "Fulmini",
+      "lightningInfo": "In tutto il mondo (satelliti), ultimi 30 minuti",
       "image": "Immagine delle {time}",
+      "strikes": "Fulmini fino alle {time}",
       "unavailable": "Non disponibile per questo orario"
     }
   },
@@ -1641,7 +1666,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Nubes por satélite",
       "cloudsInfo": "Todo el mundo, cada 3 horas",
+      "radar": "Radar de precipitación",
+      "radarInfo": "Todo el mundo, cada 10 minutos, últimas 2 horas",
+      "lightning": "Rayos",
+      "lightningInfo": "Todo el mundo (satélites), últimos 30 minutos",
       "image": "Imagen de {time}",
+      "strikes": "Rayos hasta las {time}",
       "unavailable": "No disponible para esta hora"
     }
   },
@@ -1759,7 +1789,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Satellietbeeld (bewolking)",
       "cloudsInfo": "Wereldwijd, elke 3 uur",
+      "radar": "Neerslagradar",
+      "radarInfo": "Wereldwijd, elke 10 minuten, laatste 2 uur",
+      "lightning": "Bliksem",
+      "lightningInfo": "Wereldwijd (satellieten), laatste 30 minuten",
       "image": "Beeld van {time}",
+      "strikes": "Inslagen tot {time}",
       "unavailable": "Niet beschikbaar voor dit tijdstip"
     }
   },
@@ -1877,7 +1912,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Nuages (satellite)",
       "cloudsInfo": "Monde entier, toutes les 3 heures",
+      "radar": "Radar des précipitations",
+      "radarInfo": "Monde entier, toutes les 10 minutes, 2 dernières heures",
+      "lightning": "Foudre",
+      "lightningInfo": "Monde entier (satellites), 30 dernières minutes",
       "image": "Image de {time}",
+      "strikes": "Impacts jusqu’à {time}",
       "unavailable": "Non disponible pour cette heure"
     }
   },
@@ -1995,7 +2035,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Nuvens por satélite",
       "cloudsInfo": "Mundo inteiro, a cada 3 horas",
+      "radar": "Radar de precipitação",
+      "radarInfo": "Mundo inteiro, a cada 10 minutos, últimas 2 horas",
+      "lightning": "Raios",
+      "lightningInfo": "Mundo inteiro (satélites), últimos 30 minutos",
       "image": "Imagem de {time}",
+      "strikes": "Raios até {time}",
       "unavailable": "Não disponível para este horário"
     }
   },
@@ -2113,7 +2158,12 @@ $navbar-height: 61px;
     "layers": {
       "clouds": "Облака (спутник)",
       "cloudsInfo": "Весь мир, каждые 3 часа",
+      "radar": "Осадки (радар)",
+      "radarInfo": "Весь мир, каждые 10 минут, последние 2 часа",
+      "lightning": "Молнии",
+      "lightningInfo": "Весь мир (спутники), последние 30 минут",
       "image": "Снимок от {time}",
+      "strikes": "Молнии до {time}",
       "unavailable": "Недоступно для этого времени"
     }
   }

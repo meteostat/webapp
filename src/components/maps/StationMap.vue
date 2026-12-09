@@ -15,9 +15,10 @@ import { CONDITION_GROUPS, conditionGroup, conditionIcon } from '~/utils/conditi
 import { flagUrl } from '~/utils/flags';
 import {
   MAP_OVERLAYS,
-  cloudPixels,
   loadTimeRange,
   overlayTime,
+  parseStrikes,
+  strikesUrl,
   wmsTime,
   type MapOverlay,
   type OverlayId
@@ -77,9 +78,20 @@ interface Handles {
   /** Pin of the `marker` prop */
   pin: import('leaflet').Marker | null;
   overlays: Partial<Record<OverlayId, OverlayState>>;
-  /** Tile layer class of the cloud overlay (created once Leaflet is loaded) */
-  CloudLayer: (new (url: string, options: import('leaflet').WMSOptions) => import('leaflet').TileLayer.WMS) | null;
+  /** Tile layer classes of the overlays that change their pixels (created once Leaflet is loaded) */
+  PixelLayers: Partial<Record<OverlayId, PixelLayerClass>>;
+  /** Lightning strikes on the map (dots on a canvas) */
+  strikes: {
+    layer: import('leaflet').LayerGroup | null;
+    renderer: import('leaflet').Canvas | null;
+    /** Attribution shown with the strikes */
+    attribution: string | null;
+    /** Request of the strikes in progress (aborted by a newer one) */
+    request: AbortController | null;
+  };
 }
+
+type PixelLayerClass = new (url: string, options: import('leaflet').WMSOptions) => import('leaflet').TileLayer.WMS;
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (value: string): string => value.replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -87,11 +99,14 @@ const esc = (value: string): string => value.replace(/[&<>"']/g, (c) => ESCAPES[
 /** Height of a station marker (see .map-station) */
 const STATION_HEIGHT = 22;
 
+/** Strikes are loaded once the map and time rest this long (they change in bursts while loading) */
+const STRIKES_DELAY = 300;
+
 /**
- * WMS tile layer that turns the greyscale infrared image into clouds on a transparent background
- * (see cloudPixels): the tiles are canvases
+ * WMS tile layer that changes the pixels of its images, e.g. turns the greyscale infrared image
+ * into clouds on a transparent background (see cloudPixels): the tiles are canvases
  */
-function cloudLayerClass(L: Leaflet): NonNullable<Handles['CloudLayer']> {
+function pixelLayerClass(L: Leaflet, pixels: (data: Uint8ClampedArray) => void): PixelLayerClass {
   return L.TileLayer.WMS.extend({
     createTile(
       this: import('leaflet').TileLayer.WMS,
@@ -110,21 +125,21 @@ function cloudLayerClass(L: Leaflet): NonNullable<Handles['CloudLayer']> {
         const context = canvas.getContext('2d', { willReadFrequently: true });
         if (context) {
           context.drawImage(image, 0, 0, size.x, size.y);
-          const pixels = context.getImageData(0, 0, size.x, size.y);
-          cloudPixels(pixels.data);
-          context.putImageData(pixels, 0, 0);
+          const data = context.getImageData(0, 0, size.x, size.y);
+          pixels(data.data);
+          context.putImageData(data, 0, 0);
         }
         canvas.complete = true;
         done(undefined, canvas);
       };
       image.onerror = () => {
         canvas.complete = true;
-        done(new Error('Cloud tile failed to load'), canvas);
+        done(new Error('Overlay tile failed to load'), canvas);
       };
       image.src = this.getTileUrl(coords);
       return canvas;
     }
-  }) as unknown as NonNullable<Handles['CloudLayer']>;
+  }) as unknown as PixelLayerClass;
 }
 
 /** A mouse or similar pointer is available (not only touch) */
@@ -166,7 +181,7 @@ export default defineComponent({
       type: Object as PropType<MapMarker | null>,
       default: null
     },
-    /** Weather overlays (satellite clouds) */
+    /** Weather overlays (satellite clouds, radar, ...) */
     overlays: {
       type: Array as PropType<OverlayId[]>,
       default: () => []
@@ -214,7 +229,8 @@ export default defineComponent({
       hovered: null,
       pin: null,
       overlays: {},
-      CloudLayer: null
+      PixelLayers: {},
+      strikes: { layer: null, renderer: null, attribution: null, request: null }
     };
     return { h };
   },
@@ -295,6 +311,8 @@ export default defineComponent({
     map.on('movestart zoomstart', () => this.hideTooltip());
     map.on('moveend', () => {
       this.render();
+      // Strikes are loaded for the visible area
+      for (const overlay of MAP_OVERLAYS) if (overlay.source.kind === 'strikes') this.updateOverlay(overlay);
       if (!this.h.following) this.$emit('move', this.currentView());
     });
     map.on('click', () => this.$emit('select', null));
@@ -306,6 +324,7 @@ export default defineComponent({
 
   beforeUnmount() {
     this.hideTooltip();
+    this.h.strikes.request?.abort();
     this.h.map?.remove();
     this.h.map = null;
   },
@@ -327,6 +346,11 @@ export default defineComponent({
         if (request !== state.request || !this.h.map) return;
         image = range ? overlayTime(overlay, range, time) : null;
         this.$emit('overlay-time', overlay.id, image);
+      }
+
+      if (overlay.source.kind === 'strikes') {
+        await this.drawStrikes(overlay, image, () => request === state.request);
+        return;
       }
 
       if (image === null) {
@@ -359,27 +383,104 @@ export default defineComponent({
       slot.layer.addTo(this.h.map);
     },
 
-    /** WMS layer of an overlay image (invisible until it's loaded) */
+    /** Tile layer of an overlay image (invisible until it's loaded) */
     overlayLayer(overlay: MapOverlay, time: number): import('leaflet').TileLayer {
       const L = this.h.leaflet!;
+      const { source } = overlay;
+      const common = {
+        pane: `overlay-${overlay.id}`,
+        opacity: 0
+      };
+      if (source.kind === 'strikes') throw new Error(`${overlay.id}: strikes have no tiles`);
+      if (source.kind === 'tiles') {
+        return L.tileLayer(source.url(time), { ...common, maxNativeZoom: source.maxZoom });
+      }
       const options = {
-        layers: overlay.layer,
-        styles: overlay.style,
+        ...common,
+        layers: source.layer,
+        styles: source.style,
         format: 'image/png',
         transparent: true,
         version: '1.3.0',
         // Fewer, larger images: the services render each one on request
         tileSize: 512,
-        pane: `overlay-${overlay.id}`,
-        opacity: 0,
         // Not an option of Leaflet's: a WMS parameter
         time: wmsTime(time)
       } as import('leaflet').WMSOptions;
-      if (overlay.clouds) {
-        this.h.CloudLayer ??= cloudLayerClass(L);
-        return new this.h.CloudLayer(overlay.url, options);
+      if (overlay.pixels) {
+        const Layer = (this.h.PixelLayers[overlay.id] ??= pixelLayerClass(L, overlay.pixels));
+        return new Layer(source.url, options);
       }
-      return L.tileLayer.wms(overlay.url, options);
+      return L.tileLayer.wms(source.url, options);
+    },
+
+    /**
+     * Load the lightning strikes of the visible area in the overlay's window up to a time and draw
+     * them as dots, older ones fainter (null: remove them)
+     */
+    async drawStrikes(overlay: MapOverlay, time: number | null, current: () => boolean) {
+      const { source } = overlay;
+      const map = this.h.map;
+      if (source.kind !== 'strikes' || !map) return;
+      if (time === null) {
+        this.h.strikes.request?.abort();
+        this.clearStrikes();
+        return;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, STRIKES_DELAY));
+      if (!current() || !this.h.map) return;
+
+      const area = this.h.map.getBounds().pad(0.1);
+      const bbox: [number, number, number, number] = [
+        Math.max(-180, area.getWest()),
+        Math.max(-85, area.getSouth()),
+        Math.min(180, area.getEast()),
+        Math.min(85, area.getNorth())
+      ];
+      const from = time - source.window;
+      this.h.strikes.request?.abort();
+      const request = (this.h.strikes.request = new AbortController());
+      let json: unknown;
+      try {
+        const response = await fetch(strikesUrl(source.url, bbox, from, Date.now()), { signal: request.signal });
+        if (!response.ok) throw new Error(`${overlay.id}: HTTP ${response.status}`);
+        json = await response.json();
+      } catch (error) {
+        if (!request.signal.aborted) console.error(error);
+        return;
+      }
+      if (!current() || !this.h.map) return;
+
+      const L = this.h.leaflet!;
+      const renderer = (this.h.strikes.renderer ??= L.canvas({ pane: `overlay-${overlay.id}` }));
+      const layer = L.layerGroup();
+      for (const strike of parseStrikes(json, from, time)) {
+        const opacity = 1 - (0.7 * (time - strike.time)) / source.window;
+        L.circleMarker([strike.lat, strike.lon], {
+          renderer,
+          radius: 3,
+          weight: 1,
+          color: '#7a4a00',
+          fillColor: '#ffd21f',
+          opacity,
+          fillOpacity: opacity,
+          interactive: false
+        }).addTo(layer);
+      }
+      this.clearStrikes();
+      layer.addTo(this.h.map);
+      this.h.map.attributionControl.addAttribution(overlay.attribution);
+      this.h.strikes.layer = layer;
+      this.h.strikes.attribution = overlay.attribution;
+    },
+
+    clearStrikes() {
+      const strikes = this.h.strikes;
+      strikes.layer?.remove();
+      if (strikes.attribution) this.h.map?.attributionControl.removeAttribution(strikes.attribution);
+      strikes.layer = null;
+      strikes.attribution = null;
     },
 
     removeSlot(slot: OverlaySlot | null) {
