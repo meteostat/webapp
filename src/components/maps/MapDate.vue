@@ -279,7 +279,15 @@ export default defineComponent({
   @include calendar-layout;
 
   padding: 0.5rem 0.25rem 0.6rem;
-  border: 1px solid var(--ms-border);
+  /* The popover around it draws the frame: no second border */
+  border: 0;
+  border-radius: 11px;
+}
+
+/* The popover's frame (v-calendar's .vc-popover-content), so the caret matches it */
+.vc-popover-content:has(.map-date-calendar) {
+  padding: 0;
+  border-color: var(--ms-border);
   border-radius: 12px;
   box-shadow:
     0 12px 32px -8px rgba(15, 27, 45, 0.22),
