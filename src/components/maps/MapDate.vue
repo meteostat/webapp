@@ -1,6 +1,10 @@
 <template>
-  <div class="map-date">
+  <div
+    class="map-date"
+    :class="{ 'map-date-compact': compact }"
+  >
     <button
+      v-if="!compact"
       type="button"
       class="map-date-step"
       :title="labels.previous"
@@ -10,20 +14,31 @@
     >
       <icon :icon="['fas', 'chevron-left']" />
     </button>
-    <!-- Same calendar as the dashboards (v-calendar), above the button -->
+    <!-- Same calendar as the dashboards (v-calendar), above the button (compact: right-aligned to it, as it's on the right of the screen) -->
     <DatePicker
       :model-value="selectedDate"
       :min-date="minDate"
       :max-date="maxDate"
       :locale="locale"
       :attributes="attributes"
-      :popover="{ visibility: 'click', placement: 'top-start' }"
+      :popover="{ visibility: 'click', placement: compact ? 'top-end' : 'top-start' }"
       color="blue"
       class="map-date-calendar"
       @update:model-value="onPick"
     >
       <template #default="{ togglePopover }">
         <button
+          v-if="compact"
+          type="button"
+          class="map-date-field"
+          aria-haspopup="dialog"
+          :aria-label="`${labels.date}: ${label || display}`"
+          @click="togglePopover({ target: $event.currentTarget })"
+        >
+          <span>{{ label || displayShort }}</span>
+        </button>
+        <button
+          v-else
           type="button"
           class="map-date-field"
           aria-haspopup="dialog"
@@ -37,6 +52,7 @@
       </template>
     </DatePicker>
     <button
+      v-if="!compact"
       type="button"
       class="map-date-step"
       :title="labels.next"
@@ -61,7 +77,10 @@ export interface MapDateLabels {
 
 const toDate = (value: string): Date => new Date(parseDate(value) ?? Date.now());
 
-/** Day selection (v-model: YYYY-MM-DD), styled like the map pickers */
+/**
+ * Day selection (v-model: YYYY-MM-DD), styled like the map pickers. `compact`: only a button
+ * that opens the calendar, showing `label` (e.g. the selected time), for the timeline on phones
+ */
 export default defineComponent({
   name: 'MapDate',
 
@@ -85,6 +104,16 @@ export default defineComponent({
     labels: {
       type: Object as PropType<MapDateLabels>,
       required: true
+    },
+    /** Only the button that opens the calendar, without a box and the previous / next buttons */
+    compact: {
+      type: Boolean,
+      default: false
+    },
+    /** Text of the compact button (default: the short date) */
+    label: {
+      type: String,
+      default: ''
     }
   },
 
@@ -263,6 +292,28 @@ export default defineComponent({
 }
 </style>
 
+<style lang="scss" scoped>
+/* Compact: a plain button inside another control (the timeline on phones) */
+.map-date.map-date-compact {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+
+  .map-date-field {
+    flex-direction: row;
+    align-items: center;
+    padding: 0.3rem 0.45rem;
+
+    span {
+      display: inline;
+      font-size: 0.85rem;
+    }
+  }
+}
+</style>
+
 <style lang="scss">
 @import 'bootstrap/scss/functions';
 @import '~/style/variables';
@@ -279,7 +330,15 @@ export default defineComponent({
   @include calendar-layout;
 
   padding: 0.5rem 0.25rem 0.6rem;
-  border: 1px solid var(--ms-border);
+  /* The popover around it draws the frame: no second border */
+  border: 0;
+  border-radius: 11px;
+}
+
+/* The popover's frame (v-calendar's .vc-popover-content), so the caret matches it */
+.vc-popover-content:has(.map-date-calendar) {
+  padding: 0;
+  border-color: var(--ms-border);
   border-radius: 12px;
   box-shadow:
     0 12px 32px -8px rgba(15, 27, 45, 0.22),

@@ -32,13 +32,45 @@
         >
           <icon :icon="['fas', playing ? 'pause' : 'play']" />
         </button>
-        <!-- Phones: the selected time instead of the slider -->
-        <span class="map-timeline-time" aria-live="polite">{{ compactTime }}</span>
+        <!-- Phones: previous / next around the selected time instead of the slider -->
+        <button
+          type="button"
+          class="map-timeline-button map-timeline-phone"
+          :title="labels.previous"
+          :aria-label="labels.previous"
+          :disabled="modelValue <= 0 && !hasPrevious"
+          @click="previous"
+        >
+          <icon :icon="['fas', 'chevron-left']" />
+        </button>
+        <!-- Slot "time": e.g. a button that opens a calendar, with the time as its label -->
+        <span
+          class="map-timeline-time"
+          aria-live="polite"
+        >
+          <slot
+            name="time"
+            :time="compactTime"
+          >{{ compactTime }}</slot>
+        </span>
+        <button
+          type="button"
+          class="map-timeline-button map-timeline-phone"
+          :title="labels.next"
+          :aria-label="labels.next"
+          :disabled="modelValue >= steps.length - 1 && !hasNext"
+          @click="next"
+        >
+          <icon :icon="['fas', 'chevron-right']" />
+        </button>
       </div>
 
       <!-- Track: hour ticks, labels and the slider on top -->
       <div class="map-timeline-track">
-        <div class="map-timeline-ticks" aria-hidden="true">
+        <div
+          class="map-timeline-ticks"
+          aria-hidden="true"
+        >
           <span
             v-for="tick in ticks"
             :key="tick.index"
@@ -46,7 +78,10 @@
             :class="{ major: tick.label, day: tick.day, wide: tick.wide, future: tick.index > modelValue }"
             :style="{ '--position': tick.position }"
           >
-            <span v-if="tick.label" class="map-timeline-label">{{ tick.label }}</span>
+            <span
+              v-if="tick.label"
+              class="map-timeline-label"
+            >{{ tick.label }}</span>
           </span>
         </div>
         <input
@@ -60,9 +95,13 @@
           :aria-valuetext="bubble.title"
           :style="{ '--position': position }"
           @input="onInput"
-        />
+        >
         <!-- Selected time, above the handle -->
-        <div class="map-timeline-bubble" :style="{ '--position': position }" aria-hidden="true">
+        <div
+          class="map-timeline-bubble"
+          :style="{ '--position': position }"
+          aria-hidden="true"
+        >
           <strong>{{ bubble.title }}</strong>
           <span>{{ bubble.subtitle }}</span>
         </div>
@@ -87,7 +126,10 @@
           :title="labels.latest"
           @click="go(steps.length - 1)"
         >
-          <span class="map-timeline-live" aria-hidden="true" />
+          <span
+            class="map-timeline-live"
+            aria-hidden="true"
+          />
           {{ labels.now }}
         </button>
       </div>
@@ -236,15 +278,22 @@ export default defineComponent({
       });
     },
 
-    /** Phones: e.g. "01:00 PM" (hourly data: the day is shown by the date picker), "Sat 01:00 PM" or "Sat 5" */
+    /** Phones: e.g. "Sat 01:00 PM" (live), "Dec 5, 01:00 PM" (hourly) or "Sat, Dec 5" (daily) */
     compactTime(): string {
       const time = this.steps[this.modelValue];
       if (time === undefined) return '';
       if (this.unit === 'day') {
-        return new Date(time).toLocaleDateString(this.locale, { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+        return new Date(time).toLocaleDateString(this.locale, {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          timeZone: 'UTC'
+        });
       }
       return new Date(time).toLocaleString(this.locale, {
         weekday: this.live ? 'short' : undefined,
+        day: this.live ? undefined : 'numeric',
+        month: this.live ? undefined : 'short',
         hour: '2-digit',
         minute: '2-digit'
       });
@@ -410,7 +459,8 @@ $thumb: 14px;
   }
 }
 
-.map-timeline-time {
+.map-timeline-time,
+.map-timeline-button.map-timeline-phone {
   display: none;
 }
 
@@ -426,24 +476,32 @@ $thumb: 14px;
   .map-timeline-bar {
     gap: 0;
     height: 40px;
-    padding: 0 0.8rem 0 0.25rem;
+    padding: 0 0.25rem;
     border-radius: 999px;
   }
 
   .map-timeline-track,
   .map-timeline-buttons:last-child,
-  .map-timeline-button:not(.map-timeline-play) {
+  .map-timeline-button:not(.map-timeline-play, .map-timeline-phone) {
     display: none;
   }
 
   .map-timeline-buttons {
-    gap: 0.5rem;
+    gap: 0;
+  }
+
+  .map-timeline-button.map-timeline-phone {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: 0.75rem;
   }
 
   .map-timeline-play {
     width: 30px;
     height: 30px;
-    margin-left: 0;
+    margin: 0 0.2rem 0 0;
     font-size: 0.7rem;
   }
 

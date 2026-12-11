@@ -30,7 +30,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue';
-import { convert, textColorOn, type MapParameter, type UnitSystem } from './parameters';
+import { legendTicks, textColorOn, type MapParameter, type UnitSystem } from './parameters';
 import { CONDITION_GROUPS } from '~/utils/conditions';
 
 /** Color scale of a parameter: a slim bar with the values inside */
@@ -78,20 +78,13 @@ export default defineComponent({
     },
 
     ticks(): Array<{ value: number; position: number; label: string; color: string }> {
-      const { min, max, ticks } = this.parameter;
-      // At least one decimal place for ticks like 2.5 mm, but no trailing zeros
-      const digits = Math.max(1, this.parameter.digits[this.units]);
       const { colors } = this.parameter;
-      return ticks.map((value) => {
-        const position = ((value - min) / (max - min)) * 100;
-        return {
-          value,
-          position,
-          label: (Number(convert(this.parameter, value, this.units).toFixed(digits)) || 0).toLocaleString(this.locale),
-          // Readable on the gradient below the label
-          color: textColorOn(colors[Math.round(((colors.length - 1) * position) / 100)])
-        };
-      });
+      return legendTicks(this.parameter, this.units, this.locale).map((tick) => ({
+        ...tick,
+        position: tick.position * 100,
+        // Readable on the gradient below the label
+        color: textColorOn(colors[Math.round((colors.length - 1) * tick.position)])
+      }));
     }
   }
 });

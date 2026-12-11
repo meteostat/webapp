@@ -4,7 +4,10 @@
       {{ t('title') }}
     </h1>
 
-    <div ref="stage" class="maps-stage">
+    <div
+      ref="stage"
+      class="maps-stage"
+    >
       <StationMap
         ref="map"
         :points="points"
@@ -28,7 +31,7 @@
         @overlay-time="(id: OverlayId, image: number | null) => (overlayTimes[id] = image)"
       />
 
-      <!-- Display options (layers, station density) and the user's location, under the zoom control -->
+      <!-- Display options (layers, station density), location, download, fullscreen and info, under the zoom control -->
       <div class="maps-tools">
         <MapOptions
           :density="density"
@@ -39,15 +42,41 @@
           @update:density="settings.mapDensity = $event"
           @update:active="setOverlays"
         />
-        <MapLocate :labels="locateLabels" @locate="showLocation" />
-        <MapDownload :labels="downloadLabels" :capture="snapshot" :filename="downloadName" />
-        <MapFullscreen :labels="fullscreenLabels" :target="() => $refs.stage as HTMLElement" @change="onFullscreen" />
+        <MapLocate
+          :labels="locateLabels"
+          @locate="showLocation"
+        />
+        <MapDownload
+          :labels="downloadLabels"
+          :capture="snapshot"
+          :filename="downloadName"
+        />
+        <MapFullscreen
+          :labels="fullscreenLabels"
+          :target="() => $refs.stage as HTMLElement"
+          @change="onFullscreen"
+        />
+        <MapInfo
+          :labels="infoLabels"
+          :intro="t('info.intro')"
+          :sections="infoSections"
+        />
       </div>
 
       <!-- Selected station -->
-      <section v-if="selected" class="maps-station" :aria-label="selected.name">
+      <section
+        v-if="selected"
+        class="maps-station"
+        :aria-label="selected.name"
+      >
         <header class="maps-station-head">
-          <img :src="flagUrl(selected.country)" class="maps-station-flag" alt="" width="20" height="15" />
+          <img
+            :src="flagUrl(selected.country)"
+            class="maps-station-flag"
+            alt=""
+            width="20"
+            height="15"
+          >
           <div class="maps-station-name">
             <h2>{{ selected.name }}</h2>
             <span>
@@ -55,9 +84,17 @@
               <template v-if="selected.elevation !== null"> · {{ selected.elevation }} m</template>
             </span>
           </div>
-          <button type="button" class="btn-close" :aria-label="t('close')" @click="selected = null" />
+          <button
+            type="button"
+            class="btn-close"
+            :aria-label="t('close')"
+            @click="selected = null"
+          />
         </header>
-        <dl v-if="stationValues.length" class="maps-station-values">
+        <dl
+          v-if="stationValues.length"
+          class="maps-station-values"
+        >
           <div
             v-for="item in stationValues"
             :key="item.id"
@@ -66,7 +103,10 @@
             :title="t(`params.${item.id}`)"
           >
             <dt :class="{ active: item.id === parameter.id }">
-              <icon :icon="['fas', item.icon]" class="maps-station-icon" />
+              <icon
+                :icon="['fas', item.icon]"
+                class="maps-station-icon"
+              />
               <span class="maps-station-label">{{ t(`params.${item.id}`) }}</span>
             </dt>
             <dd :class="{ active: item.id === parameter.id }">
@@ -75,14 +115,20 @@
             </dd>
           </div>
         </dl>
-        <p v-else class="maps-station-empty">
+        <p
+          v-else
+          class="maps-station-empty"
+        >
           {{ t('noData') }}
         </p>
         <footer class="maps-station-foot">
           <span v-if="selectedTime && loaded?.mode === 'observations'">
             {{ t('observed', { time: formatTime(selectedTime) }) }}
           </span>
-          <router-link :to="$lp(`/station/${selected.id}`)" class="maps-station-link">
+          <router-link
+            :to="$lp(`/station/${selected.id}`)"
+            class="maps-station-link"
+          >
             {{ t('viewStation') }}
             <icon :icon="['fas', 'arrow-right']" />
           </router-link>
@@ -140,6 +186,22 @@
           @next-range="nextRange"
           @playing="playing = $event"
         >
+          <!-- Phones: the time opens the calendar (instead of the date picker next to the pickers) -->
+          <template
+            v-if="mode !== 'observations'"
+            #time="{ time }"
+          >
+            <MapDate
+              compact
+              :label="time"
+              :model-value="date"
+              :min="minDate"
+              :max="maxDate"
+              :locale="locale"
+              :labels="dateLabels"
+              @update:model-value="setDate"
+            />
+          </template>
           <MapLegend
             :parameter="parameter"
             :units="units"
@@ -151,14 +213,27 @@
       </div>
 
       <!-- Loading / error / empty -->
-      <div v-if="loading || (!data && !error)" class="maps-overlay" role="status">
-        <span class="spinner-border spinner-border-sm text-primary me-2" aria-hidden="true" />
+      <div
+        v-if="loading || (!data && !error)"
+        class="maps-overlay"
+        role="status"
+      >
+        <span
+          class="spinner-border spinner-border-sm text-primary me-2"
+          aria-hidden="true"
+        />
         {{ t(loadingKeys[mode]) }}
       </div>
-      <div v-else-if="error && !data" class="maps-overlay maps-overlay-error">
+      <div
+        v-else-if="error && !data"
+        class="maps-overlay maps-overlay-error"
+      >
         <LoadError @retry="load()" />
       </div>
-      <div v-else-if="data && points.length === 0" class="maps-overlay">
+      <div
+        v-else-if="data && points.length === 0"
+        class="maps-overlay"
+      >
         {{ t(noDataKeys[loaded?.mode ?? mode]) }}
       </div>
     </div>
@@ -182,7 +257,10 @@ import MapLocate, { type MapLocateLabels } from '~/components/maps/MapLocate.vue
 import MapDownload, { type MapDownloadLabels } from '~/components/maps/MapDownload.vue';
 import MapFullscreen, { type MapFullscreenLabels } from '~/components/maps/MapFullscreen.vue';
 import MapDate, { type MapDateLabels } from '~/components/maps/MapDate.vue';
+import MapInfo, { type MapInfoLabels, type MapInfoSection } from '~/components/maps/MapInfo.vue';
 import type { BulkLoader } from '~/components/maps/loadBulk';
+import type { MapCaption } from '~/components/maps/caption';
+import { CONDITION_GROUPS } from '~/utils/conditions';
 import {
   dayRange,
   firstDate,
@@ -221,6 +299,7 @@ import {
   parametersFor,
   findParameter,
   formatValue,
+  legendTicks,
   type MapMode,
   type MapParameter,
   type UnitSystem
@@ -265,6 +344,16 @@ const NO_DATA_KEYS: Record<MapMode, string> = {
   monthly: 'noData'
 };
 
+/** Sections of the info panel and their icons */
+const INFO_ICONS: Record<string, string> = {
+  datasets: 'clock',
+  parameters: 'temperature-half',
+  timeline: 'play',
+  stations: 'map-marker-alt',
+  layers: 'cloud-bolt',
+  download: 'download'
+};
+
 export default defineComponent({
   name: 'WeatherMaps',
 
@@ -278,6 +367,7 @@ export default defineComponent({
     MapFullscreen,
     MapDownload,
     MapDate,
+    MapInfo,
     LoadError
   },
 
@@ -503,6 +593,61 @@ export default defineComponent({
       return ['meteostat', this.parameter.id, stamp].filter(Boolean).join('-');
     },
 
+    /** Below downloaded map images: parameter and unit, dataset and time, color scale */
+    caption(): MapCaption {
+      const { parameter, time, locale } = this;
+      const mode = this.loaded?.mode ?? this.mode;
+      const unit = parameter.unit[this.units];
+      let when = '';
+      if (time !== null) {
+        when =
+          mode === 'daily'
+            ? // Dates are UTC days
+              new Date(time).toLocaleDateString(locale, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+                timeZone: 'UTC'
+              })
+            : // Local time, with its zone: the image may be viewed elsewhere
+              new Date(time).toLocaleString(locale, {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                timeZoneName: 'short'
+              });
+      }
+      return {
+        title: unit ? `${this.t(`params.${parameter.id}`)} (${unit})` : this.t(`params.${parameter.id}`),
+        subtitle: [this.t(`modes.${mode}`), when].filter(Boolean).join(' · '),
+        legend: parameter.categorical
+          ? {
+              groups: CONDITION_GROUPS.map((group) => ({
+                color: group.color,
+                label: this.t(`conditionGroups.${group.id}`)
+              }))
+            }
+          : { colors: parameter.colors, ticks: legendTicks(parameter, this.units, locale) }
+      };
+    },
+
+    infoLabels(): MapInfoLabels {
+      return { title: this.t('info.title'), close: this.t('close') };
+    },
+
+    /** What the maps can do */
+    infoSections(): MapInfoSection[] {
+      return Object.entries(INFO_ICONS).map(([id, icon]) => ({
+        icon,
+        heading: this.t(`info.sections.${id}.heading`),
+        text: this.t(`info.sections.${id}.text`)
+      }));
+    },
+
     fullscreenLabels(): MapFullscreenLabels {
       return { enter: this.t('fullscreen.enter'), exit: this.t('fullscreen.exit') };
     },
@@ -660,10 +805,10 @@ export default defineComponent({
   },
 
   methods: {
-    /** Image of the map (without the controls and panels around it) */
+    /** Image of the map (without the controls and panels around it), with a caption below */
     snapshot(): Promise<Blob> {
       const map = this.$refs.map as InstanceType<typeof StationMap> | undefined;
-      return map ? map.snapshot() : Promise.reject(new Error('The map is not ready'));
+      return map ? map.snapshot(this.caption) : Promise.reject(new Error('The map is not ready'));
     },
 
     /** Leaflet only tracks window resizes: let it know the stage changed its size */
@@ -883,6 +1028,16 @@ $navbar-height: 61px;
     top: 0.6rem;
     right: 0.6rem;
   }
+
+  // Info panel: from the top of the buttons to just above the bottom of the map
+  :deep(.map-info-panel) {
+    max-height: calc(100vh - #{$navbar-height} - 88px - 1.5rem);
+    max-height: calc(100dvh - #{$navbar-height} - 88px - 1.5rem);
+
+    @include media-breakpoint-down(md) {
+      max-height: calc(100dvh - #{$navbar-height} - 2.1rem);
+    }
+  }
 }
 
 /* Parameter picker (left) and timeline (centered), at the bottom */
@@ -961,7 +1116,7 @@ $navbar-height: 61px;
     }
   }
 
-  // Phones: one row of compact buttons
+  // Phones: one row of compact buttons; the date is picked from the timeline
   @include media-breakpoint-down(md) {
     flex-wrap: nowrap;
     align-items: center;
@@ -969,6 +1124,10 @@ $navbar-height: 61px;
 
     > :deep(*) {
       min-width: 0;
+    }
+
+    > :deep(.map-date) {
+      display: none;
     }
   }
 }
@@ -1337,6 +1496,36 @@ $navbar-height: 61px;
       "enter": "Show fullscreen",
       "exit": "Exit fullscreen"
     },
+    "info": {
+      "title": "About the weather maps",
+      "intro": "Observations from thousands of weather stations worldwide, colored by their value.",
+      "sections": {
+        "datasets": {
+          "heading": "Datasets",
+          "text": "Live shows the latest observations of the past three days. Hourly and daily show historical data for any day from 2026 on. All datasets are in beta."
+        },
+        "parameters": {
+          "heading": "Parameters",
+          "text": "Temperature, humidity, precipitation, snow depth, wind, pressure, cloud cover, sunshine duration and weather condition. Which ones are available depends on the dataset. Units follow your settings."
+        },
+        "timeline": {
+          "heading": "Timeline",
+          "text": "Step through the hours or days, or press play to animate them. The arrows continue into the previous or next day or month. Use the date picker to jump to another date."
+        },
+        "stations": {
+          "heading": "Stations",
+          "text": "Nearby stations are grouped and show their average (weather condition: the most common one). Zoom in for single stations and select one for its details. The map options set how many stations are shown."
+        },
+        "layers": {
+          "heading": "Map layers",
+          "text": "Satellite clouds, precipitation radar and lightning can be shown with the stations. Switch them on in the map options. They are available for recent times only."
+        },
+        "download": {
+          "heading": "Download & share",
+          "text": "Download the current view as an image, with the parameter, time and color scale. The page address keeps the parameter, time and map section, so you can share it."
+        }
+      }
+    },
     "locate": {
       "title": "Show my location",
       "failed": "Your location is not available"
@@ -1467,6 +1656,36 @@ $navbar-height: 61px;
     "fullscreen": {
       "enter": "Vollbild anzeigen",
       "exit": "Vollbild beenden"
+    },
+    "info": {
+      "title": "Über die Wetterkarten",
+      "intro": "Beobachtungen tausender Wetterstationen weltweit, eingefärbt nach ihrem Wert.",
+      "sections": {
+        "datasets": {
+          "heading": "Datensätze",
+          "text": "Live zeigt die neuesten Beobachtungen der letzten drei Tage. Stündlich und Täglich zeigen historische Daten für jeden Tag ab 2026. Alle Datensätze sind in der Beta-Phase."
+        },
+        "parameters": {
+          "heading": "Parameter",
+          "text": "Temperatur, Luftfeuchtigkeit, Niederschlag, Schneehöhe, Wind, Luftdruck, Bewölkung, Sonnenscheindauer und Wetterlage. Welche verfügbar sind, hängt vom Datensatz ab. Die Einheiten folgen deinen Einstellungen."
+        },
+        "timeline": {
+          "heading": "Zeitleiste",
+          "text": "Gehe Stunde für Stunde oder Tag für Tag durch die Daten oder starte die Animation. Die Pfeile führen in den vorherigen oder nächsten Tag bzw. Monat. Mit der Datumsauswahl springst du zu einem anderen Datum."
+        },
+        "stations": {
+          "heading": "Stationen",
+          "text": "Benachbarte Stationen werden gruppiert und zeigen ihren Mittelwert (Wetterlage: die häufigste). Zoome hinein, um einzelne Stationen zu sehen, und wähle eine für Details aus. In den Kartenoptionen legst du fest, wie viele Stationen angezeigt werden."
+        },
+        "layers": {
+          "heading": "Kartenebenen",
+          "text": "Satellitenwolken, Niederschlagsradar und Blitze lassen sich zusammen mit den Stationen anzeigen. Du aktivierst sie in den Kartenoptionen. Sie sind nur für die jüngste Zeit verfügbar."
+        },
+        "download": {
+          "heading": "Herunterladen & teilen",
+          "text": "Lade die aktuelle Ansicht als Bild herunter, mit Parameter, Zeitpunkt und Farbskala. Die Adresse der Seite enthält Parameter, Zeitpunkt und Kartenausschnitt, sodass du sie teilen kannst."
+        }
+      }
     },
     "locate": {
       "title": "Meinen Standort anzeigen",
@@ -1599,6 +1818,36 @@ $navbar-height: 61px;
       "enter": "Schermo intero",
       "exit": "Esci da schermo intero"
     },
+    "info": {
+      "title": "Informazioni sulle mappe meteo",
+      "intro": "Osservazioni di migliaia di stazioni meteo in tutto il mondo, colorate in base al loro valore.",
+      "sections": {
+        "datasets": {
+          "heading": "Set di dati",
+          "text": "Live mostra le ultime osservazioni degli ultimi tre giorni. Orario e Giornaliero mostrano dati storici per qualsiasi giorno dal 2026. Tutti i set di dati sono in beta."
+        },
+        "parameters": {
+          "heading": "Parametri",
+          "text": "Temperatura, umidità, precipitazioni, altezza della neve, vento, pressione, copertura nuvolosa, durata del soleggiamento e condizioni meteo. La disponibilità dipende dal set di dati. Le unità seguono le tue impostazioni."
+        },
+        "timeline": {
+          "heading": "Linea temporale",
+          "text": "Scorri ore o giorni, oppure premi play per animarli. Le frecce proseguono nel giorno o mese precedente o successivo. Usa il selettore di data per passare a un’altra data."
+        },
+        "stations": {
+          "heading": "Stazioni",
+          "text": "Le stazioni vicine sono raggruppate e mostrano la loro media (condizioni meteo: la più frequente). Ingrandisci per vedere le singole stazioni e selezionane una per i dettagli. Le opzioni della mappa stabiliscono quante stazioni vengono mostrate."
+        },
+        "layers": {
+          "heading": "Livelli della mappa",
+          "text": "Nuvole da satellite, radar delle precipitazioni e fulmini possono essere mostrati insieme alle stazioni. Attivali nelle opzioni della mappa. Sono disponibili solo per orari recenti."
+        },
+        "download": {
+          "heading": "Scarica e condividi",
+          "text": "Scarica la vista attuale come immagine, con parametro, orario e scala dei colori. L’indirizzo della pagina conserva parametro, orario e area della mappa, quindi puoi condividerlo."
+        }
+      }
+    },
     "locate": {
       "title": "Mostra la mia posizione",
       "failed": "La tua posizione non è disponibile"
@@ -1729,6 +1978,36 @@ $navbar-height: 61px;
     "fullscreen": {
       "enter": "Pantalla completa",
       "exit": "Salir de pantalla completa"
+    },
+    "info": {
+      "title": "Acerca de los mapas meteorológicos",
+      "intro": "Observaciones de miles de estaciones meteorológicas de todo el mundo, coloreadas según su valor.",
+      "sections": {
+        "datasets": {
+          "heading": "Conjuntos de datos",
+          "text": "En vivo muestra las últimas observaciones de los tres últimos días. Por hora y Diario muestran datos históricos de cualquier día desde 2026. Todos los conjuntos de datos están en beta."
+        },
+        "parameters": {
+          "heading": "Parámetros",
+          "text": "Temperatura, humedad, precipitación, espesor de nieve, viento, presión, nubosidad, horas de sol y estado del tiempo. Los disponibles dependen del conjunto de datos. Las unidades siguen tu configuración."
+        },
+        "timeline": {
+          "heading": "Línea de tiempo",
+          "text": "Recorre las horas o los días, o pulsa reproducir para animarlos. Las flechas continúan en el día o mes anterior o siguiente. Usa el selector de fecha para ir a otra fecha."
+        },
+        "stations": {
+          "heading": "Estaciones",
+          "text": "Las estaciones cercanas se agrupan y muestran su promedio (estado del tiempo: el más frecuente). Acerca el mapa para ver estaciones individuales y selecciona una para ver sus detalles. Las opciones del mapa definen cuántas estaciones se muestran."
+        },
+        "layers": {
+          "heading": "Capas del mapa",
+          "text": "Las nubes por satélite, el radar de precipitación y los rayos se pueden mostrar junto con las estaciones. Actívalos en las opciones del mapa. Solo están disponibles para horas recientes."
+        },
+        "download": {
+          "heading": "Descargar y compartir",
+          "text": "Descarga la vista actual como imagen, con el parámetro, la hora y la escala de colores. La dirección de la página conserva el parámetro, la hora y la zona del mapa, así que puedes compartirla."
+        }
+      }
     },
     "locate": {
       "title": "Mostrar mi ubicación",
@@ -1861,6 +2140,36 @@ $navbar-height: 61px;
       "enter": "Volledig scherm",
       "exit": "Volledig scherm afsluiten"
     },
+    "info": {
+      "title": "Over de weerkaarten",
+      "intro": "Waarnemingen van duizenden weerstations wereldwijd, gekleurd naar hun waarde.",
+      "sections": {
+        "datasets": {
+          "heading": "Datasets",
+          "text": "Live toont de nieuwste waarnemingen van de afgelopen drie dagen. Per uur en Dagelijks tonen historische gegevens voor elke dag vanaf 2026. Alle datasets zijn in bèta."
+        },
+        "parameters": {
+          "heading": "Parameters",
+          "text": "Temperatuur, luchtvochtigheid, neerslag, sneeuwhoogte, wind, luchtdruk, bewolking, zonneschijnduur en weersomstandigheden. Welke beschikbaar zijn, hangt af van de dataset. De eenheden volgen je instellingen."
+        },
+        "timeline": {
+          "heading": "Tijdlijn",
+          "text": "Stap door de uren of dagen, of druk op afspelen om ze te animeren. De pijlen gaan verder naar de vorige of volgende dag of maand. Met de datumkiezer spring je naar een andere datum."
+        },
+        "stations": {
+          "heading": "Stations",
+          "text": "Stations die dicht bij elkaar liggen worden gegroepeerd en tonen hun gemiddelde (weersomstandigheden: de meest voorkomende). Zoom in voor afzonderlijke stations en selecteer er een voor details. In de kaartopties stel je in hoeveel stations worden getoond."
+        },
+        "layers": {
+          "heading": "Kaartlagen",
+          "text": "Satellietwolken, neerslagradar en bliksem kunnen samen met de stations worden getoond. Zet ze aan in de kaartopties. Ze zijn alleen beschikbaar voor recente tijden."
+        },
+        "download": {
+          "heading": "Downloaden & delen",
+          "text": "Download de huidige weergave als afbeelding, met parameter, tijd en kleurenschaal. Het adres van de pagina bewaart parameter, tijd en kaartuitsnede, zodat je het kunt delen."
+        }
+      }
+    },
     "locate": {
       "title": "Mijn locatie tonen",
       "failed": "Uw locatie is niet beschikbaar"
@@ -1991,6 +2300,36 @@ $navbar-height: 61px;
     "fullscreen": {
       "enter": "Plein écran",
       "exit": "Quitter le plein écran"
+    },
+    "info": {
+      "title": "À propos des cartes météo",
+      "intro": "Observations de milliers de stations météo dans le monde, colorées selon leur valeur.",
+      "sections": {
+        "datasets": {
+          "heading": "Jeux de données",
+          "text": "En direct affiche les dernières observations des trois derniers jours. Horaire et Quotidien affichent des données historiques pour n’importe quel jour depuis 2026. Tous les jeux de données sont en bêta."
+        },
+        "parameters": {
+          "heading": "Paramètres",
+          "text": "Température, humidité, précipitations, hauteur de neige, vent, pression, couverture nuageuse, durée d’ensoleillement et conditions météo. Leur disponibilité dépend du jeu de données. Les unités suivent vos paramètres."
+        },
+        "timeline": {
+          "heading": "Chronologie",
+          "text": "Parcourez les heures ou les jours, ou appuyez sur lecture pour les animer. Les flèches continuent vers le jour ou le mois précédent ou suivant. Utilisez le sélecteur de date pour passer à une autre date."
+        },
+        "stations": {
+          "heading": "Stations",
+          "text": "Les stations proches sont regroupées et affichent leur moyenne (conditions météo : la plus fréquente). Zoomez pour voir les stations individuelles et sélectionnez-en une pour ses détails. Les options de la carte définissent le nombre de stations affichées."
+        },
+        "layers": {
+          "heading": "Calques",
+          "text": "Les nuages satellite, le radar de précipitations et la foudre peuvent être affichés avec les stations. Activez-les dans les options de la carte. Ils ne sont disponibles que pour les heures récentes."
+        },
+        "download": {
+          "heading": "Télécharger et partager",
+          "text": "Téléchargez la vue actuelle en image, avec le paramètre, l’heure et l’échelle de couleurs. L’adresse de la page conserve le paramètre, l’heure et la zone de la carte : vous pouvez donc la partager."
+        }
+      }
     },
     "locate": {
       "title": "Afficher ma position",
@@ -2123,6 +2462,36 @@ $navbar-height: 61px;
       "enter": "Ecrã inteiro",
       "exit": "Sair do ecrã inteiro"
     },
+    "info": {
+      "title": "Sobre os mapas meteorológicos",
+      "intro": "Observações de milhares de estações meteorológicas em todo o mundo, coloridas de acordo com o seu valor.",
+      "sections": {
+        "datasets": {
+          "heading": "Conjuntos de dados",
+          "text": "Ao vivo mostra as últimas observações dos últimos três dias. Por hora e Diário mostram dados históricos de qualquer dia a partir de 2026. Todos os conjuntos de dados estão em beta."
+        },
+        "parameters": {
+          "heading": "Parâmetros",
+          "text": "Temperatura, humidade, precipitação, altura da neve, vento, pressão, nebulosidade, duração do sol e condições meteorológicas. Os disponíveis dependem do conjunto de dados. As unidades seguem as suas definições."
+        },
+        "timeline": {
+          "heading": "Linha do tempo",
+          "text": "Percorra as horas ou os dias, ou prima reproduzir para os animar. As setas continuam para o dia ou mês anterior ou seguinte. Use o seletor de data para ir para outra data."
+        },
+        "stations": {
+          "heading": "Estações",
+          "text": "As estações próximas são agrupadas e mostram a sua média (condições meteorológicas: a mais frequente). Aproxime o mapa para ver estações individuais e selecione uma para ver os detalhes. As opções do mapa definem quantas estações são mostradas."
+        },
+        "layers": {
+          "heading": "Camadas do mapa",
+          "text": "Nuvens de satélite, radar de precipitação e raios podem ser mostrados juntamente com as estações. Ative-os nas opções do mapa. Só estão disponíveis para horas recentes."
+        },
+        "download": {
+          "heading": "Transferir e partilhar",
+          "text": "Transfira a vista atual como imagem, com o parâmetro, a hora e a escala de cores. O endereço da página guarda o parâmetro, a hora e a área do mapa, para que o possa partilhar."
+        }
+      }
+    },
     "locate": {
       "title": "Mostrar a minha localização",
       "failed": "A sua localização não está disponível"
@@ -2253,6 +2622,36 @@ $navbar-height: 61px;
     "fullscreen": {
       "enter": "Полноэкранный режим",
       "exit": "Выйти из полноэкранного режима"
+    },
+    "info": {
+      "title": "О картах погоды",
+      "intro": "Наблюдения тысяч метеостанций по всему миру, окрашенные по их значениям.",
+      "sections": {
+        "datasets": {
+          "heading": "Наборы данных",
+          "text": "«Сейчас» показывает последние наблюдения за три дня. «По часам» и «По дням» показывают архивные данные за любой день начиная с 2026 года. Все наборы данных находятся в бета-версии."
+        },
+        "parameters": {
+          "heading": "Параметры",
+          "text": "Температура, влажность, осадки, высота снежного покрова, ветер, давление, облачность, продолжительность солнечного сияния и погодные условия. Доступность зависит от набора данных. Единицы измерения соответствуют вашим настройкам."
+        },
+        "timeline": {
+          "heading": "Шкала времени",
+          "text": "Переключайте часы или дни либо нажмите воспроизведение для анимации. Стрелки переходят к предыдущему или следующему дню или месяцу. Чтобы перейти к другой дате, используйте выбор даты."
+        },
+        "stations": {
+          "heading": "Станции",
+          "text": "Соседние станции объединяются в группы и показывают среднее значение (погодные условия: самые частые). Приблизьте карту, чтобы увидеть отдельные станции, и выберите станцию для подробностей. В настройках карты задаётся количество показываемых станций."
+        },
+        "layers": {
+          "heading": "Слои карты",
+          "text": "Спутниковые снимки облаков, радар осадков и молнии можно показать вместе со станциями. Включите их в настройках карты. Они доступны только для недавнего времени."
+        },
+        "download": {
+          "heading": "Скачать и поделиться",
+          "text": "Скачайте текущий вид как изображение с параметром, временем и цветовой шкалой. Адрес страницы сохраняет параметр, время и участок карты, поэтому им можно поделиться."
+        }
+      }
     },
     "locate": {
       "title": "Показать моё местоположение",
