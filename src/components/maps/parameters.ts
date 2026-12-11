@@ -335,6 +335,22 @@ export function formatValue(parameter: MapParameter, value: number, units: UnitS
   return rounded.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+/** Ticks of the color scale: position on it (0 … 1) and label without unit, e.g. "2.5" */
+export function legendTicks(
+  parameter: MapParameter,
+  units: UnitSystem,
+  locale?: string
+): Array<{ value: number; position: number; label: string }> {
+  const { min, max, ticks } = parameter;
+  // At least one decimal place for ticks like 2.5 mm, but no trailing zeros
+  const digits = Math.max(1, parameter.digits[units]);
+  return ticks.map((value) => ({
+    value,
+    position: (value - min) / (max - min),
+    label: (Number(convert(parameter, value, units).toFixed(digits)) || 0).toLocaleString(locale)
+  }));
+}
+
 /** Black or white text, whichever reads better on the background */
 export function textColorOn(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

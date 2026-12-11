@@ -1,5 +1,8 @@
 <template>
-  <div ref="map" class="station-map" />
+  <div
+    ref="map"
+    class="station-map"
+  />
 </template>
 
 <script lang="ts">
@@ -11,6 +14,7 @@ import '~/style/weather-icons/css/weather-icons-meteostat.css';
 import type { MapPoint } from './observations';
 import { colorOf, formatValue, textColorOn, type MapParameter, type UnitSystem } from './parameters';
 import { MIN_ZOOM, MAX_ZOOM, DEFAULT_VIEW, sameView, wrapLon, type MapMarker, type MapView } from './view';
+import { addCaption, type MapCaption } from './caption';
 import { CONDITION_GROUPS, conditionGroup, conditionIcon } from '~/utils/conditions';
 import { flagUrl } from '~/utils/flags';
 import {
@@ -96,7 +100,7 @@ type PixelLayerClass = new (url: string, options: import('leaflet').WMSOptions) 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (value: string): string => value.replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
-/** Logo in the corner of map images (same as the navbar's) */
+/** Logo in the bar at the bottom of map images (same as the navbar's) */
 const LOGO_URL = '/assets/images/logo.svg';
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -106,34 +110,6 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     image.onerror = () => reject(new Error(`${src} failed to load`));
     image.src = src;
   });
-}
-
-/** Meteostat logo and name on a white badge in the top left corner of a map image */
-function drawBranding(context: CanvasRenderingContext2D, logo: HTMLImageElement, scale: number, font: string) {
-  const margin = 10;
-  const padding = 6;
-  const logoSize = 24;
-  const gap = 8;
-  context.save();
-  context.scale(scale, scale);
-  context.font = `600 18px ${font}`;
-  const textWidth = context.measureText('Meteostat').width;
-  const width = padding + logoSize + gap + textWidth + padding + 4;
-  const height = logoSize + 2 * padding;
-
-  context.shadowColor = 'rgba(0, 0, 0, 0.2)';
-  context.shadowBlur = 4;
-  context.fillStyle = 'rgba(255, 255, 255, 0.92)';
-  context.beginPath();
-  context.roundRect(margin, margin, width, height, 6);
-  context.fill();
-  context.shadowColor = 'transparent';
-
-  context.drawImage(logo, margin + padding, margin + padding, logoSize, logoSize);
-  context.fillStyle = '#212529';
-  context.textBaseline = 'middle';
-  context.fillText('Meteostat', margin + padding + logoSize + gap, margin + height / 2 + 1);
-  context.restore();
 }
 
 /** Height of a station marker (see .map-station) */
@@ -795,11 +771,11 @@ export default defineComponent({
     },
 
     /**
-     * PNG image of the current view: base map, overlays, markers and the attribution, without the
-     * zoom control and tooltips (every tile server sends CORS headers, so the tiles can be embedded),
-     * branded with the Meteostat logo and name
+     * PNG image of the current view: base map, overlays and markers, without the controls and
+     * tooltips (every tile server sends CORS headers, so the tiles can be embedded), with
+     * a half-transparent bar over its bottom: parameter, time, color scale, logo and attribution
      */
-    async snapshot(): Promise<Blob> {
+    async snapshot(caption: MapCaption): Promise<Blob> {
       const element = this.$refs.map as HTMLElement | undefined;
       if (!element || !this.h.map) throw new Error('The map is not ready');
       const scale = Math.min(window.devicePixelRatio || 1, 2);
@@ -809,12 +785,16 @@ export default defineComponent({
         backgroundColor: '#e8eef3',
         filter: (node) =>
           !(node instanceof Element) ||
-          !node.matches('.leaflet-control-zoom, .leaflet-tooltip-pane, .leaflet-popup-pane')
+          !node.matches(
+            '.leaflet-control-zoom, .leaflet-control-attribution, .leaflet-tooltip-pane, .leaflet-popup-pane'
+          )
       });
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('The map could not be rendered');
-      drawBranding(context, logo, scale, getComputedStyle(element).fontFamily);
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      // In the bar instead (plain text: no links in an image)
+      const attribution = (element.querySelector('.leaflet-control-attribution')?.textContent ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const image = addCaption(canvas, caption, attribution, logo, scale, getComputedStyle(element).fontFamily);
+      const blob = await new Promise<Blob | null>((resolve) => image.toBlob(resolve, 'image/png'));
       if (!blob) throw new Error('The map could not be rendered');
       return blob;
     }
