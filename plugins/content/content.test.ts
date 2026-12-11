@@ -11,7 +11,9 @@ import { AssetRegistry } from './assets.ts';
 import {
   devSiteRedirect,
   blogRedirect,
+  docsRedirect,
   COOKBOOK_REDIRECTS,
+  DOCS_REDIRECTS,
   BLOG_REDIRECTS,
   APP_PAGES
 } from '../../src/seo/redirects.ts';
@@ -80,6 +82,16 @@ describe('legacy URLs', () => {
     expect(blogRedirect('/rss.xml')).toBe('/docs');
     expect(blogRedirect('/no-such-post/')).toBe('/docs');
     expect(blogRedirect('/germany-temperature-heatmap/')).toBe('/docs/cookbook/germany-temperature-heatmap');
+  });
+
+  it('removed docs pages redirect to existing pages', () => {
+    for (const target of Object.values(DOCS_REDIRECTS)) expect(resolves(`/docs${target}`), target).toBe(true);
+    for (const removed of Object.keys(DOCS_REDIRECTS)) expect(resolves(`/docs${removed}`), removed).toBe(false);
+    expect(docsRedirect('/docs/python/api/meteostat.stations.nearby')).toBe('/docs/python/api/meteostat.nearby');
+    expect(docsRedirect('/docs/python/api/meteostat.stations')).toBeUndefined();
+    expect(devSiteRedirect('/python/api/meteostat.stations.meta.html')).toBe(
+      '/docs/python/api/meteostat.station-function'
+    );
   });
 
   it('cookbook redirects point at existing pages', () => {

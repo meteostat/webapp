@@ -31,7 +31,7 @@ import {
   SITE_URL
 } from '../src/seo/meta';
 import metaLabels from '../src/components/panels/Meta.i18n.json';
-import { devSiteRedirect, blogRedirect } from '../src/seo/redirects';
+import { devSiteRedirect, blogRedirect, docsRedirect } from '../src/seo/redirects';
 
 interface Env {
   ASSETS: Fetcher;
@@ -311,6 +311,10 @@ async function handleContent(request: Request, env: Env, url: URL): Promise<Resp
   }
   const isHead = request.method === 'HEAD';
   const path = decodeURIComponent(url.pathname);
+
+  // Removed docs pages → their replacement
+  const moved = docsRedirect(path);
+  if (moved) return redirect(new URL(`${moved}${url.search}`, url), 301);
 
   // Underscore segments are internal (e.g. the pre-rendered 404 pages)
   if (!/\/_/.test(path)) {

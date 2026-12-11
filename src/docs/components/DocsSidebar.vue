@@ -2,6 +2,13 @@
   <nav class="docs-nav" :aria-label="section.label">
     <p class="docs-nav-title">
       {{ section.label }}
+      <span
+        v-if="section.version"
+        class="docs-nav-version"
+        :title="`Documents version ${section.version}`"
+      >
+        v{{ section.version }}
+      </span>
     </p>
     <SidebarTree :items="section.items" :active="active" :depth="0" />
   </nav>
@@ -32,6 +39,20 @@ const active = computed(() => route.path.replace(/\/+$/, ''));
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
+  }
+
+  &-version {
+    margin-left: 0.4rem;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--ms-border);
+    border-radius: 999px;
+    color: var(--ms-subtle);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    vertical-align: 1px;
+    font-variant-numeric: tabular-nums;
   }
 
   ul {

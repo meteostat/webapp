@@ -20,6 +20,7 @@ Get monthly weather data for a specific station or location.
 | `end`        | End date of the desired period.              | [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime), [`date`](https://docs.python.org/3/library/datetime.html#datetime.date) or `None`                                                                                            | `None`                                          |
 | `parameters` | Requested meteorological parameters.         | [`List[Parameter]`](./meteostat.Parameter.md)                                                                                                                                                                                                                 | [Default parameters](/parameters?g=monthly&d=1) |
 | `providers`  | Requested data providers.                    | [`List[Provider]`](./meteostat.Provider.md)                                                                                                                                                                                                                   | `[Provider.MONTHLY]`                            |
+| `model` | Include model data, i.e. data of forecast or (re)analysis grade such as DWD MOSMIX or ERA5, whether it comes from a provider directly or from Meteostat's merged data. | `bool` or `None` | `None` ([`config.include_model_data`](./meteostat.config.md#properties)) |
 
 ## Returns
 

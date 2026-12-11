@@ -6,7 +6,7 @@ sidebar_position: 1
 
 # Meta Data
 
-Meteostat provides detailed metadata for each weather station in its database. This metadata includes information such as the station's name, location (latitude, longitude, elevation), country, and provider-specific identifiers. Metadata for individual stations can be accessed using the [`meta`](../api/meteostat.stations.meta.md) method. This method retrieves a [`Station`](../api/meteostat.Station.md) object containing all relevant metadata for the specified station.
+Meteostat provides detailed metadata for each weather station in its database. This metadata includes information such as the station's name, location (latitude, longitude, elevation), country, and provider-specific identifiers. Metadata for individual stations can be accessed using the [`station`](../api/meteostat.station-function.md) function. It returns a [`Station`](../api/meteostat.Station.md) object containing all relevant metadata for the specified station, or `None` if there is no station with this ID.
 
 ## 🚀 Example {#example}
 
@@ -15,7 +15,7 @@ You can easily retrieve metadata for a specific weather station using its unique
 ```python
 import meteostat as ms
 
-station = ms.stations.meta('72503')  # LaGuardia Airport
+station = ms.station('72503')  # LaGuardia Airport
 
 print(station)
 ```
@@ -29,16 +29,17 @@ Station(
     country='US',
     region='NY',
     identifiers={
-        'wmo': '72503',
-        'icao': 'KLGA',
-        'iata': 'LGA',
         'ghcn': 'USW00014732',
-        'wban': '14732',
+        'ghcnh': 'USW00014732',
+        'iata': 'LGA',
+        'icao': 'KLGA',
+        'mosmix': '72503',
         'usaf': '725030',
-        'mosmix': '72503'
+        'wban': '14732',
+        'wmo': '72503'
     },
-    latitude=40.7833,
-    longitude=-73.05,
+    latitude=40.77917,
+    longitude=-73.88,
     elevation=7,
     timezone='America/New_York'
 )
@@ -46,4 +47,4 @@ Station(
 
 ## 🔍 API {#api}
 
-[`meteostat.stations.meta`](../api/meteostat.stations.meta.md)
+[`meteostat.station`](../api/meteostat.station-function.md)

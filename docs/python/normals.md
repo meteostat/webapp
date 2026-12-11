@@ -10,14 +10,14 @@ Climate normals represent the average meteorological conditions, typically over 
 
 ## 🚀 Example {#example}
 
-Let's fetch some climate normals data for Frankfurt, Germany for the period 1961-1990:
+Let's fetch climate normals for Frankfurt, Germany for the current WMO reference period, 1991–2020. This is also the default period, so `ms.normals('10637')` returns the same:
 
 ```python
 # Import Meteostat library
 import meteostat as ms
 
 # Get climate normals data
-ts = ms.normals(ms.Station(id='10637'), 1961, 1990)
+ts = ms.normals(ms.Station(id='10637'), 1991, 2020)
 df = ts.fetch()
 
 # Print DataFrame
@@ -29,18 +29,18 @@ This is the output you would get:
 ```
       temp  tmin  tmax  txmn  txmx  prcp    pres     tsun
 time
-1      0.7  -2.1   3.1 -21.6  13.6  43.3  1017.8   2453.0
-2      1.8  -1.6   5.2 -18.5  17.5  40.0  1016.6   4490.0
-3      5.3   0.9   9.7 -13.0  24.7  51.0  1015.6   6982.0
-4      9.2   3.9  14.2  -7.1  29.8  51.3  1013.8   9758.0
-5     13.8   7.9  19.0  -2.7  31.4  61.8  1014.7  12391.0
-6     17.1  11.3  22.2   0.1  34.2  69.4  1015.8  12565.0
-7     18.9  13.0  24.2   2.8  36.6  64.4  1016.4  13470.0
-8     18.3  12.7  23.9   2.5  35.7  64.1  1016.0  12234.0
-9     14.8   9.7  20.2  -0.3  31.7  48.4  1017.5   9448.0
-10     9.8   5.8  14.2  -5.2  28.0  49.8  1017.9   6150.0
-11     4.7   1.7   7.6 -10.4  18.8  59.8  1016.6   2905.0
-12     1.8  -1.0   4.1 -17.0  16.3  54.5  1017.3   2313.0
+1      2.3  -0.5   4.9 -16.8  15.9  44.0  1019.5   3117.0
+2      3.1  -0.4   6.6 -16.0  19.1  38.6  1018.5   4754.0
+3      6.8   2.2  11.4 -12.0  23.5  38.7  1017.1   8132.0
+4     11.1   5.4  16.5  -4.5  29.7  36.6  1014.9  11511.0
+5     15.1   9.3  20.4  -1.2  33.2  60.4  1015.8  13116.0
+6     18.5  12.8  23.9   4.1  39.3  55.4  1016.3  13648.0
+7     20.5  14.8  26.1   6.7  40.1  63.5  1015.7  14081.0
+8     20.0  14.4  25.7   5.0  38.7  61.4  1015.9  13519.0
+9     15.5  10.6  20.8   2.4  32.8  47.7  1017.1   9906.0
+10    10.7   6.7  14.8  -5.0  26.9  50.4  1017.2   6211.0
+11     6.1   3.2   8.9  -7.8  22.6  47.3  1016.7   3087.0
+12     3.1   0.4   5.5 -16.9  15.3  54.5  1018.7   2407.0
 ```
 
 ## 🌥 Default Parameters {#default-parameters}

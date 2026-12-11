@@ -11,6 +11,9 @@ A class representing a weather station with its metadata and geographic location
 - **Type:** _Dataclass_
 - **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/typing.py#L21)
 
+[`meteostat.station`](./meteostat.station-function.md) returns the metadata of a station in the Meteostat database as a
+`Station`. You can also create a `Station` yourself, e.g. for a station that isn't in the database.
+
 ## Properties
 
 | Property      | Description                                                              | Type              |

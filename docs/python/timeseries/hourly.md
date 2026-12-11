@@ -49,6 +49,24 @@ time
 [8760 rows x 11 columns]
 ```
 
+## ⏱️ Real-Time Data {#real-time}
+
+To fill the latest hours, `ms.hourly` also uses Meteostat's real-time observations (`Provider.OBSERVATIONS`) by
+default. They cover the last few days and are updated every few minutes. These are raw reports which haven't been
+validated yet: for the same source and time, Meteostat's hourly data takes precedence.
+
+```python
+from datetime import datetime, timedelta, timezone
+import meteostat as ms
+
+# The last 24 hours (UTC)
+end = datetime.now(timezone.utc).replace(tzinfo=None)
+start = end - timedelta(hours=24)
+
+df = ms.hourly('10637', start, end).fetch()
+print(df)
+```
+
 ## 🌥 Default Parameters {#default-parameters}
 
 The default parameters for hourly data requests are [listed here](/parameters?g=hourly&d=1).

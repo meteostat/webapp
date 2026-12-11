@@ -90,7 +90,7 @@ geographical points.
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Station ID, or a list of IDs                             | You know the stations' Meteostat IDs                                                            |
 | [`Station`](../api/meteostat.Station.md) object(s)       | You want to provide station metadata yourself, e.g. for stations not in the Meteostat database |
-| `DataFrame` of stations                                  | You looked stations up first, e.g. with [`ms.stations.nearby`](../api/meteostat.stations.nearby.md) (index named `id`) |
+| `DataFrame` of stations                                  | You looked stations up first, e.g. with [`ms.nearby`](../api/meteostat.nearby.md) or [`ms.stations`](../api/meteostat.stations.md) (index named `id`) |
 | [`Point`](../api/meteostat.Point.md) object(s)           | You need data for a location rather than a station                                              |
 
 ```python
@@ -110,14 +110,14 @@ station = ms.Station(
     name='Frankfurt Airport',
     country='DE',
     region='HE',
-    lat=50.05,
-    lon=8.6842,
+    latitude=50.05,
+    longitude=8.6842,
     elevation=100
 )
 ts = ms.hourly(station, START, END)
 
 # The four stations closest to a location
-stations = ms.stations.nearby(ms.Point(50.1155, 8.6842, 113), limit=4)
+stations = ms.nearby(ms.Point(50.1155, 8.6842, 113), limit=4)
 ts = ms.hourly(stations, START, END)
 
 # A geographical point (needs a provider that supports points)
@@ -133,6 +133,23 @@ With the default providers, `ms.Station(id='10637')` (just the ID) is enough. It
 Only providers that support geographical points work with a `Point`. For historical observations at a location,
 fetch nearby stations and [interpolate](../interpolation.md) them to the point.
 :::
+
+## 🛰️ Model Data {#model-data}
+
+By default, time series include model data: data of forecast or (re)analysis grade, such as DWD MOSMIX forecasts or
+ERA5 reanalysis. It fills gaps where no observations are available. Pass `model=False` to only get observations:
+
+```python
+from datetime import date
+import meteostat as ms
+
+# highlight-next-line
+ts = ms.daily('10637', date(2024, 1, 1), date(2024, 12, 31), model=False)
+df = ts.fetch()
+```
+
+`model=False` drops model data whether it comes from a provider directly or from Meteostat's merged data. To change
+the default for all requests, set [`config.include_model_data`](../api/meteostat.config.md#properties).
 
 ## 🔀 Merging Time Series {#merging}
 
