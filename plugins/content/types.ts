@@ -15,6 +15,8 @@ export type SidebarConfigItem =
 export interface SidebarConfig {
   /** Label of the section tab in the docs bar */
   label: string;
+  /** Version of the software the section documents, shown next to the sidebar title (e.g. '2.3.0') */
+  version?: string;
   items: SidebarConfigItem[];
 }
 
@@ -68,6 +70,8 @@ export interface Section {
   label: string;
   /** Landing page of the section (first doc of the sidebar) */
   route: string;
+  /** Version of the software the section documents */
+  version?: string;
   items: SidebarItem[];
 }
 

@@ -47,22 +47,18 @@ pip install meteostat
 
 ## Find a station {#finding-stations}
 
-A feed can only return data for stations that have the identifier it uses (see the table above). The
-[station database](/data/weather-stations#database) is queryable with SQL, so this lists all German stations with a
-`national` ID, i.e. the stations covered by `DWD_HOURLY`, `DWD_DAILY` and `DWD_MONTHLY`:
+A feed can only return data for stations that have the identifier it uses (see the table above).
+[`ms.stations`](/python/api/meteostat.stations) returns the [station database](/data/weather-stations) as a DataFrame
+with one column per identifier type, so this lists all German stations with a `national` ID, i.e. the stations covered
+by `DWD_HOURLY`, `DWD_DAILY` and `DWD_MONTHLY`:
 
 ```python
 import meteostat as ms
 
-stations = ms.stations.query("""
-    SELECT s.id, n.name, i.value AS national_id, s.latitude, s.longitude
-    FROM stations s
-    JOIN names n ON s.id = n.station AND n.language = 'en'
-    JOIN identifiers i ON s.id = i.station AND i.key = 'national'
-    WHERE s.country = 'DE';
-""", index_col="id")
+stations = ms.stations()
+stations = stations[(stations['country'] == 'DE') & stations['identifiers_national'].notna()]
 
-print(stations)
+print(stations[['name', 'identifiers_national', 'latitude', 'longitude']])
 ```
 
 The examples below use **Frankfurt Airport** (`10637`), which has one of the longest continuous DWD records in

@@ -5,7 +5,22 @@
  *  - former cookbook (docs and blog)   → docs cookbook / Python docs
  *  - former blog (/blog, /{locale}/blog) → the closest docs page
  *  - VuePress-era paths (meteostat.github.io) → their current equivalents
+ *  - removed docs pages (/docs/…)       → their replacements
  */
+
+/** Docs pages that were removed (path without /docs prefix) → their replacement */
+export const DOCS_REDIRECTS: Record<string, string> = {
+  // Meteostat Python 2.3 replaced the ms.stations.* methods with top-level functions
+  '/python/api/meteostat.stations.meta': '/python/api/meteostat.station-function',
+  '/python/api/meteostat.stations.nearby': '/python/api/meteostat.nearby',
+  '/python/api/meteostat.stations.inventory': '/python/api/meteostat.inventory-function'
+};
+
+/** Target for a removed docs page (pathname including /docs), or undefined if it wasn't removed */
+export function docsRedirect(pathname: string): string | undefined {
+  const target = DOCS_REDIRECTS[pathname.replace(/^\/docs(?=\/)/, '').replace(/\/+$/, '')];
+  return target ? `/docs${target}` : undefined;
+}
 
 /** Former cookbook pages (dev.meteostat.net/cookbook/…) */
 export const COOKBOOK_REDIRECTS: Record<string, string> = {
@@ -74,8 +89,8 @@ const LEGACY_PATHS: Record<string, string> = {
   '/python/api/point': '/python/api/meteostat.Point',
   '/python/api/units': '/python/api/meteostat.UnitSystem',
   '/python/api/stations': '/python/api/meteostat.stations',
-  '/python/api/stations/nearby': '/python/api/meteostat.stations.nearby',
-  '/python/api/stations/inventory': '/python/api/meteostat.stations.inventory',
+  '/python/api/stations/nearby': '/python/api/meteostat.nearby',
+  '/python/api/stations/inventory': '/python/api/meteostat.inventory-function',
   '/python/api/timeseries': '/python/api/meteostat.TimeSeries',
   '/python/api/timeseries/fetch': '/python/api/meteostat.TimeSeries.fetch',
   '/python/api/timeseries/count': '/python/api/meteostat.TimeSeries.count',
@@ -118,5 +133,5 @@ export function devSiteRedirect(pathname: string): string {
     const prefix = LEGACY_PREFIXES.find(([from]) => p.startsWith(from));
     if (prefix) p = prefix[1];
   }
-  return `/docs${p}`;
+  return `/docs${DOCS_REDIRECTS[p] ?? p}`;
 }

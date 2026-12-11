@@ -50,7 +50,7 @@ START = date(2018, 1, 1)
 END = date(2018, 12, 31)
 
 # Get nearby weather stations
-stations = ms.stations.nearby(POINT, limit=4)
+stations = ms.nearby(POINT, limit=4)
 
 # Get daily data from multiple stations
 ts = ms.daily(stations, START, END)

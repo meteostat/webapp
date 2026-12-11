@@ -1,15 +1,15 @@
 ---
-title: meteostat.stations.nearby | API Reference | Python Library
-sidebar_label: ms.stations.nearby
+title: meteostat.nearby | API Reference | Python Library
+sidebar_label: ms.nearby
 sidebar_position: 14
 ---
 
-# meteostat.stations.nearby
+# meteostat.nearby
 
 Find weather stations near a geographical point.
 
-- **Type:** _Method_ of [`meteostat.stations`](./meteostat.stations.md)
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/stations.py)
+- **Type:** _Function_
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/nearby.py)
 
 ## Parameters
 
@@ -21,9 +21,10 @@ Find weather stations near a geographical point.
 
 ## Returns
 
-[`DataFrame`](https://pandas.pydata.org/docs/reference/frame.html)
+[`DataFrame`](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html)
 
-A DataFrame containing nearby stations sorted by distance.
+The stations within the radius, closest first. It has the same columns as [`ms.stations`](./meteostat.stations.md#returns)
+plus `distance`, the distance to the point in meters. The point's elevation is not taken into account.
 
 ## Example
 
@@ -35,7 +36,7 @@ POINT = ms.Point(50.1155, 8.6842, 113)  # Frankfurt, Germany
 
 # Get nearby weather stations
 # highlight-next-line
-stations = ms.stations.nearby(POINT, limit=4)
+stations = ms.nearby(POINT, limit=4)
 
-print(stations)
+print(stations[['name', 'distance']])
 ```

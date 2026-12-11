@@ -1,7 +1,7 @@
 ---
 title: meteostat.config.load_env | API Reference | Python Library
 sidebar_label: ms.config.load_env
-sidebar_position: 25
+sidebar_position: 26
 ---
 
 # meteostat.config.load_env
@@ -9,7 +9,7 @@ sidebar_position: 25
 Parse environment variables and update the configuration accordingly.
 
 - **Type:** _Method_ of [`meteostat.config`](./meteostat.config.md)
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/core/config.py#L80)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/config.py#L179)
 
 ## Parameters
 

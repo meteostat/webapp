@@ -18,23 +18,21 @@ Calculating the actual lapse rate based on weather station data can help improve
 
 ## 🚀 Example {#example}
 
-First, we need to get multiple weather stations in a specific area with some variety in elevation. Here are some stations in the Taunus mountain range area in Germany:
+First, we need to get multiple weather stations in a specific area with some variety in elevation. Here are some stations in the Taunus mountain range area in Germany (`ms.nearby(point, limit=10)`, see below):
 
 ```
-                           name country region  ...  elevation       timezone  distance
-id                                              ...
-D2329  Bad Homburg (Filterwerk)      DE     HE  ...        255  Europe/Berlin    9529.6
-10635          Kleiner Feldberg      DE     HE  ...        805  Europe/Berlin   11673.6
-D5300          Waldems-Reinborn      DE     HE  ...        380  Europe/Berlin   11758.2
-D0837              Camberg, Bad      DE     HE  ...        244  Europe/Berlin   14954.4
-D5416               Weilmünster      DE     HE  ...        183  Europe/Berlin   15032.3
-EDEV0      Friedberg / Ockstadt      DE     HE  ...        146  Europe/Berlin   16664.6
-D5225    Vilbel, Bad-Dortelweil      DE     HE  ...        125  Europe/Berlin   20873.2
-D3413        Münzenberg-Gambach      DE     HE  ...        155  Europe/Berlin   22291.0
-D1424        Frankfurt  Westend      DE     HE  ...        124  Europe/Berlin   24303.5
-D5541        Wiesbaden-Auringen      DE     HE  ...        263  Europe/Berlin   24316.3
-
-[10 rows x 8 columns]
+                           name  elevation  distance
+id
+D2329  Bad Homburg (Filterwerk)        255    9529.6
+10635          Kleiner Feldberg        805   11673.6
+D5300          Waldems-Reinborn        380   11758.2
+D0837              Camberg, Bad        244   14954.4
+D5416               Weilmünster        183   15032.3
+EDEV0      Friedberg / Ockstadt        146   16664.6
+D5225    Vilbel, Bad-Dortelweil        125   20873.2
+D3413        Münzenberg-Gambach        155   22291.0
+D1424        Frankfurt  Westend        124   24303.5
+D5541        Wiesbaden-Auringen        263   24316.3
 ```
 
 As you can see, we have stations with different elevations ranging from 124 m to 805 m.
@@ -51,7 +49,7 @@ start = datetime(2020, 1, 1)
 end = datetime(2020, 1, 31)
 
 # Get nearby weather stations
-stations = ms.stations.nearby(point, limit=10)
+stations = ms.nearby(point, limit=10)
 
 # Get hourly temperature data from these stations
 ts = ms.hourly(stations, start, end, parameters=[ms.Parameter.TEMP])

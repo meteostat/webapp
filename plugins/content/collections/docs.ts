@@ -213,7 +213,13 @@ export async function loadDocs(root: string, projectRoot: string): Promise<DocsC
   const sections: Section[] = Object.entries(config).map(([id, sidebar]) => {
     const items = resolveItems(sidebar.items);
     const first = flatten(items)[0];
-    return { id, label: sidebar.label, route: first?.route ?? DOCS_BASE, items };
+    return {
+      id,
+      label: sidebar.label,
+      route: first?.route ?? DOCS_BASE,
+      ...(sidebar.version ? { version: sidebar.version } : {}),
+      items
+    };
   });
 
   // Sibling lists for ::doc-cards on pages that aren't category links
