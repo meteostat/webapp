@@ -55,6 +55,10 @@ const tsScales = (labels: Array<string>, scaleLabel: string): any => {
     x: {
       type: 'time',
       offset: false,
+      // Bar charts shift grid lines between ticks by default.
+      grid: {
+        offset: false
+      },
       // Dates need no axis title (titles are on by default, which would leave an empty row)
       title: {
         display: false
