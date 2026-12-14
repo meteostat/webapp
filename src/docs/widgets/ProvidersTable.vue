@@ -40,6 +40,7 @@
             <th>Enumeration</th>
             <th>Name</th>
             <th>Granularity</th>
+            <th>Direct Point input</th>
             <th>Parameters</th>
           </tr>
         </thead>
@@ -59,6 +60,10 @@
               <span class="pill">{{ capitalize(p.granularity) }}</span>
             </td>
             <td>
+              <span v-if="p.enumeration === null" class="text-muted">—</span>
+              <template v-else>{{ pointProviders.has(p.id) ? 'Yes' : 'No' }}</template>
+            </td>
+            <td>
               <span class="param-list">
                 <code
                   v-for="id in p.parameters"
@@ -71,7 +76,7 @@
             </td>
           </tr>
           <tr v-if="!filtered.length">
-            <td colspan="5" class="data-empty">No providers match your filters.</td>
+            <td colspan="6" class="data-empty">No providers match your filters.</td>
           </tr>
         </tbody>
       </table>
@@ -87,6 +92,7 @@ import { granularities, capitalize, parameterNames, type RawParameter, type RawP
 import { useQueryState } from './useQueryState';
 
 const providers = rawProviders as RawProvider[];
+const pointProviders = new Set(['metno_forecast', 'era5']);
 const names = parameterNames(rawParameters as RawParameter[]);
 const allGranularities = granularities(providers);
 const allParameters = [...new Set(providers.flatMap((p) => p.parameters))].map((id) => ({
