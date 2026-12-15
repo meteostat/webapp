@@ -33,6 +33,8 @@ Meteostat uses the metric system by default.
 | Visibility, Cloud Height   | m        |
 | Relative Humidity          | %        |
 
+When the wind is blowing, `wdir` gives the direction it comes from, measured clockwise from north (0° or 360°). A reading of 90° means wind from the east, 180° from the south and 270° from the west.
+
 ## Weather Condition Codes
 
 Hourly weather data may include information on the observed weather condition. Please note that the weather condition is not a key parameter for Meteostat. METAR reports, issued by weather stations located at airports, only report significant weather events. Also, some weather stations do not provide weather condition data at all.
